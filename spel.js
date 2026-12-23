@@ -372,7 +372,6 @@ function lasSparat() {
     rekord: heltal(s.rekord === undefined ? lasLagring('pixelpiste2d_rekord') : s.rekord),
     upplasta: LASTA.map(l => l.id).filter(id => Array.isArray(s.upplasta) && s.upplasta.includes(id)),
     musik: s.musik !== false,          // musiken är på tills man stänger av den med notknappen
-    hopptips: s.hopptips === true, trycktips: s.trycktips === true,   // telefonens tips har visats
     duckat: s.duckat === true,         // ducktipset har visats (visas bara en gång)
     val: s.val && typeof s.val === 'object' && !Array.isArray(s.val) ? s.val : {},
   };
@@ -383,7 +382,7 @@ function spara() { try { localStorage.setItem(SPARPLATS, JSON.stringify(spar)); 
 // upplåsningen. Parametern tas sedan bort ur adressen, så att en omladdning inte nollställer igen.
 if (['rekord', 'allt'].includes(params.get('nollstall'))) {
   spar.rekord = 0;
-  if (params.get('nollstall') === 'allt') { spar.flingor_totalt = 0; spar.upplasta = []; spar.duckat = spar.hopptips = spar.trycktips = false; }
+  if (params.get('nollstall') === 'allt') { spar.flingor_totalt = 0; spar.upplasta = []; spar.duckat = false; }
   spara();
   const u = new URL(location.href); u.searchParams.delete('nollstall'); history.replaceState(null, '', u);
 }
@@ -2123,7 +2122,9 @@ function slut() {
   elInfo.textContent = 'Krasch! ' + citat + ' Du fick ' + poang + ' poäng. Tryck ' + (PIXELKNAPPAR || MENYKNAPP ? 'i bilden ' : '') + 'för att åka igen.';
 }
 // ---------- Ducka ----------
-// Telefon: tryck, håll kvar fingret för att ducka längre (se FINGER). Dator: pil ner. I luften störtar figuren ner och duckar direkt.
+// Telefon: svep nedåt, håll kvar fingret för att ducka längre. Dator: pil ner.
+// Telefonens tryck väntar ett ögonblick (VANTA), så att ett svep nedåt duckar utan att hoppa först.
+// Kommer svepet senare än så avbryts hoppet och figuren är snabbt nere igen. Högre upp i luften störtar figuren ner och duckar direkt.
 let duckKvar = 0;                      // sekunder kvar att ducka
 let duckHall = null;                   // det som håller kvar: fingrets id eller 'tangent'
 const fall = { kvar: 0, hojd: 0, tid: 1 };
@@ -2185,8 +2186,8 @@ elShred.hidden = !PIXELKNAPPAR;
 elForhand.hidden = true;                           // figurskärmen visar gubben stort i stället
 // Tryck i menyn eller på MENY-knappen ska inte starta banan
 const iMenyn = e => e.target instanceof Element && e.target.closest('#meny, #menyknapp, #musikknapp, #latknapp, #figurknappar');
-// Telefon och surfplatta (ägaren 2026-12-23): se FINGER nedanför. Dator med pekskärm: tryck för att hoppa, svep nedåt
-// för att ducka, svep åt höger (volt framåt) eller vänster (volt bakåt).
+// Telefon: tryck för att hoppa, svep sedan åt höger (volt framåt) eller vänster
+// (volt bakåt). Svepet kan också göras direkt: trycket hoppar och svepet gör volten.
 const SVEP = { minst: 30, tid: 350 };  // skärmpunkter åt sidan, millisekunder
 // Under åket avgörs ett finger på skärmen inom tid ms: lyfts det eller ligger det still blir det ett hopp, rör
 // det sig nedåt blir det en duckning, utan skutt först (ägaren 2026-12-23). Är fingret redan på väg nedåt (borjan
@@ -2196,46 +2197,6 @@ let svep = null;                       // { id, x, y, dx, dy, tid, klar, vantar 
 function slappVantan() {               // det blev inget svep nedåt: hoppa nu
   if (!svep || !svep.vantar) return;
   clearTimeout(svep.vantar); svep.vantar = 0; tryck();
-}
-// Telefon och surfplatta: tryck = ducka (håll kvar för att ducka längre), svep uppåt = hoppa, tryck i luften = 360,
-// svep åt sidan = volt (från marken hoppar den först), svep nedåt i luften = störta ner och ducka.
-// Ett finger avgörs inom VANTA.tid, så att ett svep uppåt inte duckar först. upp: så långt uppåt räcker för att hoppa
-// medan vi väntar. uppSen: så långt när figuren redan duckar, inom takt ms, så att ett finger som glider inte hoppar.
-const FINGER = { upp: 10, uppSen: 24, takt: 200, fortryck: 0.3 };
-const nastanNere = () => jt >= TID_HOPP - FORTRYCK / hoppSkala;
-function fingerTryck(s) {              // fingret lyftes eller låg still: ett tryck
-  clearTimeout(s.vantar); s.vantar = 0;
-  if (tillstand !== 'spel') return;
-  if (jt < 0 || nastanNere() || (snurr < 0 && volt < 0 && jt > SISTA_SNURR)) {
-    ducka(s.id); s.duckar = true; s.basY = s.y + s.dy; s.basTid = performance.now();
-  } else tryck();                      // i luften: 360
-}
-function fingerHopp(s) {
-  clearTimeout(s.vantar); s.vantar = 0; s.klar = true;
-  if (jt < 0) hoppa(); else if (jt >= TID_HOPP - FINGER.fortryck / hoppSkala) hoppaSen = true;   // högst fortryck s före landningen: hoppa igen direkt
-}
-function fingerNer(s) {
-  s.vantar = setTimeout(() => {
-    if (!s.vantar) return;
-    if (-s.dy >= VANTA.borjan && -s.dy > Math.abs(s.dx)) s.vantar = setTimeout(() => { if (s.vantar) fingerTryck(s); }, VANTA.langst - VANTA.tid);
-    else fingerTryck(s);
-  }, VANTA.tid);
-}
-function fingerRor(s, e) {
-  const nu = performance.now(), dx = s.dx = e.clientX - s.x, dy = s.dy = e.clientY - s.y;
-  if (s.duckar) {                      // duckar redan: bara ett tydligt svep uppåt hoppar
-    if (nu - s.basTid > FINGER.takt || e.clientY > s.basY) { s.basY = e.clientY; s.basTid = nu; }
-    if (s.basY - e.clientY >= FINGER.uppSen) fingerHopp(s);
-    return;
-  }
-  if (nu - s.tid > SVEP.tid) return;
-  if (s.vantar && -dy >= FINGER.upp && -dy > Math.abs(dx)) return fingerHopp(s);
-  if (dy >= (s.vantar ? VANTA.svep : DUCK.svep) && dy > Math.abs(dx)) { clearTimeout(s.vantar); s.vantar = 0; s.klar = true; ducka(s.id); return; }
-  if (Math.abs(dx) >= SVEP.minst && Math.abs(dy) <= Math.abs(dx)) {
-    clearTimeout(s.vantar); s.vantar = 0; s.klar = true;
-    if (jt < 0) hoppa();
-    startaVolt(Math.sign(dx));
-  }
 }
 // På iPhone kunde ett tryck på MENY eller musiken efter ett åk hamna på bilden bakom och starta ett nytt åk (ägaren).
 // Därför avgör fingrets plats, med marginal, om det är en knapp som trycks, och då startar banan aldrig.
@@ -2269,13 +2230,6 @@ document.addEventListener('pointerdown', e => {
   const knapp = e.pointerType !== 'mouse' && tillstand !== 'spel' && !(e.target instanceof Element && e.target.closest('#figurknappar button')) && knappVid(e);
   if (knapp) { knapptryck = { id: e.pointerId, knapp }; return; }
   if (iMenyn(e)) return;
-  if (!DATOR) {
-    if (svep && svep.vantar) fingerTryck(svep);   // ett finger till: det förra trycket gäller direkt
-    const iAket = tillstand === 'spel';
-    svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: !iAket, vantar: 0, duckar: false };
-    if (iAket) fingerNer(svep); else tryck();     // trycket som startar åket gör inget mer
-    return;
-  }
   slappVantan();                       // ett finger till: det förra trycket gäller direkt
   svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: false, vantar: 0 };
   if (tillstand !== 'spel' || e.pointerType === 'mouse') { tryck(); return; }
@@ -2288,7 +2242,6 @@ document.addEventListener('pointerdown', e => {
 });
 document.addEventListener('pointermove', e => {
   if (!svep || svep.klar || e.pointerId !== svep.id || tillstand !== 'spel') return;
-  if (!DATOR) { fingerRor(svep, e); return; }
   const dx = svep.dx = e.clientX - svep.x, dy = svep.dy = e.clientY - svep.y;
   if (performance.now() - svep.tid <= SVEP.tid && dy >= (svep.vantar ? VANTA.svep : DUCK.svep) && dy > Math.abs(dx)) {
     clearTimeout(svep.vantar); svep.vantar = 0;
@@ -2300,7 +2253,6 @@ document.addEventListener('pointermove', e => {
   startaVolt(Math.sign(dx));
 });
 ['pointerup', 'pointercancel'].forEach(h => document.addEventListener(h, e => {
-  if (!DATOR && h === 'pointerup' && svep && e.pointerId === svep.id && svep.vantar) fingerTryck(svep);   // ett kort tryck
   slappDuck(e.pointerId);
   if (!svep || e.pointerId !== svep.id) return;
   if (h === 'pointerup') slappVantan(); else clearTimeout(svep.vantar);
@@ -2690,7 +2642,7 @@ function uppdatera(dt) {
   startReplik();
   if (avstand >= nastaAvstand) {
     const typ = nastaTyp || slumpaTyp();
-    if (typ.ducka) visaDucktips(); else visaHopptips();
+    if (typ.ducka) visaDucktips();
     const bild = hinderBild[typ.bild];
     const o = { typ, bild, x: infart - Math.min(20, Math.max(0, avstand - nastaAvstand)) };   // exakt på pixeln
     hinder.push(o);
@@ -2778,20 +2730,12 @@ function ritaHemtips() {
   HEMTIPS.rader.forEach((s, i) => skrivLiten(s, HEMTIPS.x, (DATOR ? HOJD - 14 : HEMTIPS.y) + i * 8 * prick / cellDev, FS.mork, prick));
 }
 // Allra första gången ett hinder att ducka för kommer: tala om hur man gör. Visas bara en gång, sedan aldrig mer (ägaren)
-const DUCKTIPS = DATOR ? 'PIL NER FÖR ATT DUCKA' : 'TRYCK FÖR ATT DUCKA';
-const HOPPTIPS = 'SVEP UPP FÖR ATT HOPPA';   // bara telefonen, vid allra första hindret, en enda gång
-function visaHopptips() {
-  if (DATOR || spar.hopptips) return;
-  spar.hopptips = true; spara();
-  upplast.unshift({ text: HOPPTIPS, kvar: 4, liv: true });
-  elInfo.textContent = 'Svep uppåt för att hoppa.';
-}
-const TIPSFALT = DATOR ? 'duckat' : 'trycktips';   // telefonens styrning är ny: tipset visas en gång även för den som såg det gamla
+const DUCKTIPS = DATOR ? 'PIL NER FÖR ATT DUCKA' : 'SVEP NER FÖR ATT DUCKA';
 function visaDucktips() {
-  if (spar[TIPSFALT] || upplast.some(u => u.text === DUCKTIPS)) return;
-  spar[TIPSFALT] = true; spara();
+  if (spar.duckat || upplast.some(u => u.text === DUCKTIPS)) return;
+  spar.duckat = true; spara();
   upplast.unshift({ text: DUCKTIPS, kvar: 4, liv: true });
-  elInfo.textContent = DATOR ? 'Tryck pil ner för att ducka.' : 'Tryck på skärmen för att ducka.';
+  elInfo.textContent = DATOR ? 'Tryck pil ner för att ducka.' : 'Svep nedåt för att ducka.';
 }
 function visaLivKvar() {
   upplast.unshift({ text: KRASCHBLINK.text, kvar: KRASCHBLINK.textTid, liv: true });   // före en eventuell upplåsning
