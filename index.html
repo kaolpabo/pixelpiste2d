@@ -19,6 +19,18 @@
       if (["as", "ph", "pa", "b", "mm", "z"].indexOf(f) >= 0) document.getElementById("manifest").href = "manifest-" + f + ".json";
     })();
   </script>
+  <!-- Stående i webbläsaren är sidan vanlig och olåst redan innan den ritas, så att Safaris menyrad syns från början
+       (samma villkor som visaVrid i spel.js). ?prov=1 och ?prov=2 är felsökning av menyraden. -->
+  <script>
+    (function () {
+      var m = function (s) { return window.matchMedia(s).matches; }, rot = document.documentElement, prov = new URLSearchParams(location.search).get("prov");
+      var hem = navigator.standalone === true || m("(display-mode: standalone)") || m("(display-mode: fullscreen)");
+      if (hem || m("(hover: hover) and (pointer: fine)") || window.innerWidth > window.innerHeight) return;
+      rot.classList.add("rulla");
+      if (prov === "1" || prov === "2") document.querySelector("meta[name=viewport]").content = "width=device-width, initial-scale=1";
+      if (prov === "2") rot.classList.add("enkel");
+    })();
+  </script>
   <link rel="stylesheet" href="stil.css">
 </head>
 <body>
