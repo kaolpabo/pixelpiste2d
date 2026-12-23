@@ -121,3 +121,6 @@ html.rulla #vrid canvas { touch-action: manipulation; }
   width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* Lugnare färger på iPhone och iPad (FARG i spel.js) */
+html.dampad #yta canvas { filter: saturate(var(--mattnad)); }
