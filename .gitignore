@@ -7,3 +7,5 @@ bilder/bakgrund_gammal/
 # Gamla hinder (snögubben): sparas lokalt
 bilder/hinder_gammal/
 bilder/exempel_dygn/
+# Fusklappen med styrning, upplåsning och testadresser: bara på den egna datorn
+UTVECKLING.md
