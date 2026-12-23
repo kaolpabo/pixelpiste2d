@@ -26,6 +26,18 @@ const KANT = { v: 0, h: 0, o: 0, n: 0 };
 const params = new URLSearchParams(location.search);
 // Alla dukar ritar i sRGB, bildernas färgrymd, så att färgerna inte sträcks ut på iPhones breda skärm (ägaren)
 const SRGB = { colorSpace: 'srgb' };
+// Skidljudet medan gubben åker (ägarens tre slingor 2026-12-24, 4 sekunder var). volym: hur starkt det låter (0-1), ska
+// ligga under musiken och effekterna. fran: från hur stor del av fartökningen lagret tar över (0 = startfarten, 1 = högsta
+// farten). byte: övertoning mellan lagren, ut: tonas bort (hopp, krasch, paus), in: tonas in, landa: väntan efter landning.
+const SKIDLJUD = {
+  volym: 0.25,
+  lager: [
+    { namn: 'bromsa', fil: 'fx_skidor_bromsa.wav', fran: 0 },
+    { namn: 'glid', fil: 'fx_skidor_glid.wav', fran: 0.35 },
+    { namn: 'fart', fil: 'fx_skidor_fart.wav', fran: 0.8 },
+  ],
+  byte: 0.5, ut: 0.15, in: 0.08, landa: 0.05,
+};
 // iPhone och iPad visar färgerna starkare än de flesta datorskärmar, så att de ser ut som neon (ägaren). Där dämpas
 // mättnaden till FARG procent med ett CSS-filter; bilderna ändras inte. ?farg=70 provar ett annat värde (100 = som bilderna).
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -2491,6 +2503,56 @@ function vaxlaMusik() {
   if (!ljudet) return;
   if (spar.musik) spelaMusik(musik.plats); else stoppaMusik();
 }
+// ---------- Skidljudet (SKIDLJUD högst upp) ----------
+// De tre slingorna startas samtidigt och går hela åket. Varje lager har en egen volym, som tonar mellan dem efter farten,
+// och alla går genom en gemensam volym som är noll när skidorna inte rör snön. Följer musikknappen: är ljudet av startas inget.
+const skid = { ljud: {}, klar: false, kallor: null, v: null, lager: {}, hors: false, niva: '' };
+async function laddaSkidljud() {
+  if (!ljudet) return;
+  await Promise.all(SKIDLJUD.lager.map(l => lasLjud(l.fil).then(b => { skid.ljud[l.namn] = b; }).catch(() => {})));
+  skid.klar = Object.keys(skid.ljud).length > 0;
+}
+function tonaTill(gain, till, sek, om = 0) {   // rak toning från volymen just nu, om: sekunder att vänta först
+  const nu = ljudet.currentTime, fran = gain.value;
+  gain.cancelScheduledValues(nu); gain.setValueAtTime(fran, nu); gain.setValueAtTime(fran, nu + om); gain.linearRampToValueAtTime(till, nu + om + sek);
+}
+// Vilket lager farten ger. Saknas filen blandas de andra till ett mellanting.
+function skidlager() {
+  const k = (farten() - FART_START) / (SLUTSTEG.max - FART_START);
+  return SKIDLJUD.lager.filter(l => k >= l.fran).pop() || SKIDLJUD.lager[0];
+}
+function lagervolym(namn, valt) { return skid.ljud[valt] ? (namn === valt ? 1 : 0) : 0.7; }
+function startaSkidljud() {
+  skid.v = ljudet.createGain(); skid.v.gain.value = 0; skid.v.connect(ljudet.destination);
+  skid.niva = skidlager().namn; skid.hors = false; skid.lager = {};
+  const start = ljudet.currentTime + 0.02;
+  skid.kallor = Object.entries(skid.ljud).map(([namn, b]) => {
+    const kalla = ljudet.createBufferSource(), v = ljudet.createGain();
+    kalla.buffer = b; kalla.loop = true; v.gain.value = lagervolym(namn, skid.niva);
+    kalla.connect(v); v.connect(skid.v); kalla.start(start); skid.lager[namn] = v; return kalla;
+  });
+}
+function stoppaSkidljud() {
+  if (!skid.kallor) return;
+  const { kallor, v } = skid; skid.kallor = null; skid.hors = false;
+  tonaTill(v.gain, 0, SKIDLJUD.ut);
+  kallor.forEach(k => k.stop(ljudet.currentTime + SKIDLJUD.ut + 0.05));
+  kallor[0].onended = () => v.disconnect();
+}
+// Körs varje bildruta. Byter man flik eller app pausas hela ljudet (visibilitychange nedanför) och fortsätter sedan.
+function uppdateraSkidljud() {
+  if (!ljudet || !skid.klar || ljudet.state !== 'running') return;
+  if (tillstand !== 'spel' || !spar.musik) { stoppaSkidljud(); return; }   // meny, krasch eller avstängt ljud
+  if (!skid.kallor) startaSkidljud();
+  const niva = skidlager().namn;
+  if (niva !== skid.niva) {
+    skid.niva = niva; Object.entries(skid.lager).forEach(([namn, v]) => tonaTill(v.gain, lagervolym(namn, niva), SKIDLJUD.byte));
+  }
+  const hors = ligger() && jt < 0 && fall.kvar <= 0;       // på snön, och inte pausad med telefonen stående
+  if (hors === skid.hors) return;
+  skid.hors = hors;
+  if (hors) tonaTill(skid.v.gain, SKIDLJUD.volym, SKIDLJUD.in, SKIDLJUD.landa); else tonaTill(skid.v.gain, 0, SKIDLJUD.ut);
+}
 if (ljudet) {
   const vack = () => { if (ljudet.state !== 'running' && !document.hidden) ljudet.resume().catch(() => {}); };
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(h => document.addEventListener(h, vack, true));
@@ -3082,7 +3144,7 @@ function ritaScen() {
 }
 function slinga(ms) {
   const dt = Math.min(0.05, (ms - last) / 1000 || 0); last = ms;
-  uppdatera(dt); uppdateraFangst(dt); uppdateraVader(dt); uppdateraKonfetti(dt); rita(); visaVrid(); visaMeny(); glittraForhand();
+  uppdatera(dt); uppdateraSkidljud(); uppdateraFangst(dt); uppdateraVader(dt); uppdateraKonfetti(dt); rita(); visaVrid(); visaMeny(); glittraForhand();
   requestAnimationFrame(slinga);
 }
 document.addEventListener('visibilitychange', () => { last = 0; });
@@ -3152,5 +3214,5 @@ laddaAllt().then(() => {
   elInfo.classList.add('tyst');       // texten ritas nu i pixlar; den här är kvar för skärmläsare
   elInfo.textContent = INFO_MENY;
   requestAnimationFrame(slinga);
-  laddaEffekter(); valjMusik();
+  laddaEffekter(); valjMusik(); laddaSkidljud();
 }).catch(e => { elInfo.classList.remove('tyst'); elInfo.textContent = 'Något gick fel: ' + e.message; });
