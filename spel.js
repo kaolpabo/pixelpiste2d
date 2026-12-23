@@ -3046,23 +3046,17 @@ function visaVrid() {
   }
   if (!dold) ritaVridbakgrund();
 }
-// Bakgrunden till ROTERA TELEFONEN: mörklila i mitten som tonar ut i rutiga pixlar till sidans ljusrosa både uppåt
-// och nedåt (ägaren), så att det inte blir någon kant mot Safaris fält. Första färgen = bakgrunden i stil.css.
-const VRIDFARGER = ['#f3e2ed', '#e3bfee', '#c98bea', '#9a4fc4', '#70148f', '#3e0051'];
-const VRIDPIXEL = 5, VRIDMITT = 0.4;  // skärmpunkter per pixel, andel av höjden som är helt mörklila
-const RUTNAT = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+// Bakgrunden till ROTERA TELEFONEN: en stor mörklila yta med en kort uttoning i raka ränder till sidans ljusrosa
+// både uppåt och nedåt (ägaren), så att det inte blir någon kant mot Safaris fält. Första färgen = bakgrunden i stil.css.
+const VRIDFARGER = ['#f3e2ed', '#ebd1ee', '#e3bfee', '#d6a5ec', '#c98bea', '#b26dd7', '#9a4fc4', '#8532aa', '#70148f', '#570a70', '#3e0051'];
+const VRIDTON = 0.13;                  // andel av höjden som tonar ut, uppe och nere
 let vridMatt = '';
 function ritaVridbakgrund() {
   const c = document.getElementById('vridbakgrund'), bredd = elVrid.clientWidth, hojd = elVrid.clientHeight, matt = bredd + 'x' + hojd;
   if (matt === vridMatt || !bredd) return; vridMatt = matt;
-  const w = Math.ceil(bredd / VRIDPIXEL), h = Math.ceil(hojd / VRIDPIXEL), g = c.getContext('2d'), steg = VRIDFARGER.length - 1, ton = h * (1 - VRIDMITT) / 2;
-  c.width = w; c.height = h; c.style.width = w * VRIDPIXEL + 'px'; c.style.height = h * VRIDPIXEL + 'px';
-  for (let ry = 0; ry < h; ry++) {
-    const v = Math.min(1, Math.max(0, (Math.min(ry, h - 1 - ry) - 2) / (ton - 2))) * steg;   // de två yttersta raderna är helt rosa
-    for (let rx = 0; rx < w; rx++) {
-      g.fillStyle = VRIDFARGER[Math.min(steg, Math.floor(v + (RUTNAT[ry % 4][rx % 4] + 0.5) / 16))]; g.fillRect(rx, ry, 1, 1);
-    }
-  }
+  const n = VRIDFARGER.length - 1, rand = Math.max(4, Math.round(hojd * VRIDTON / n)), g = c.getContext('2d');   // alla ränder är lika höga
+  c.width = 1; c.height = hojd; c.style.width = bredd + 'px'; c.style.height = hojd + 'px';
+  VRIDFARGER.forEach((f, i) => { g.fillStyle = f; g.fillRect(0, i * rand, 1, hojd - 2 * i * rand); });
 }
 // ROTERA TELEFONEN i ägarens pixelbokstäver, två rader. Storleken sätts i stil.css.
 function ritaVridtext() {
