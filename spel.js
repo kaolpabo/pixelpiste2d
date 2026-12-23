@@ -26,11 +26,13 @@ const KANT = { v: 0, h: 0, o: 0, n: 0 };
 const params = new URLSearchParams(location.search);
 // Alla dukar ritar i sRGB, bildernas färgrymd, så att färgerna inte sträcks ut på iPhones breda skärm (ägaren)
 const SRGB = { colorSpace: 'srgb' };
-// Skidljudet medan gubben åker (ägarens tre slingor 2026-12-24, 4 sekunder var). volym: hur starkt det låter (0-1), ska
-// ligga under musiken och effekterna. fran: från hur stor del av fartökningen lagret tar över (0 = startfarten, 1 = högsta
+// Skidljudet medan gubben åker (ägarens tre slingor 2026-12-24, 4 sekunder var). Ett eget
+// ljudspår som hörs när musiken är avstängd och aldrig blandas med den (ägaren); medMusik: true spelar det även ihop med
+// musiken. volym: hur starkt det låter (0-1), ska ligga under effekterna. fran: från hur stor del av fartökningen lagret tar över (0 = startfarten, 1 = högsta
 // farten). byte: övertoning mellan lagren, ut: tonas bort (hopp, krasch, paus), in: tonas in, landa: väntan efter landning.
 const SKIDLJUD = {
   volym: 0.25,
+  medMusik: false,
   lager: [
     { namn: 'bromsa', fil: 'fx_skidor_bromsa.wav', fran: 0 },
     { namn: 'glid', fil: 'fx_skidor_glid.wav', fran: 0.35 },
@@ -2505,7 +2507,7 @@ function vaxlaMusik() {
 }
 // ---------- Skidljudet (SKIDLJUD högst upp) ----------
 // De tre slingorna startas samtidigt och går hela åket. Varje lager har en egen volym, som tonar mellan dem efter farten,
-// och alla går genom en gemensam volym som är noll när skidorna inte rör snön. Följer musikknappen: är ljudet av startas inget.
+// och alla går genom en gemensam volym som är noll när skidorna inte rör snön. Hörs när musiken är avstängd med musikknappen.
 const skid = { ljud: {}, klar: false, kallor: null, v: null, lager: {}, hors: false, niva: '' };
 async function laddaSkidljud() {
   if (!ljudet) return;
@@ -2542,7 +2544,7 @@ function stoppaSkidljud() {
 // Körs varje bildruta. Byter man flik eller app pausas hela ljudet (visibilitychange nedanför) och fortsätter sedan.
 function uppdateraSkidljud() {
   if (!ljudet || !skid.klar || ljudet.state !== 'running') return;
-  if (tillstand !== 'spel' || !spar.musik) { stoppaSkidljud(); return; }   // meny, krasch eller avstängt ljud
+  if (tillstand !== 'spel' || (spar.musik && !SKIDLJUD.medMusik)) { stoppaSkidljud(); return; }   // meny, krasch eller musiken på
   if (!skid.kallor) startaSkidljud();
   const niva = skidlager().namn;
   if (niva !== skid.niva) {
