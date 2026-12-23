@@ -354,7 +354,6 @@ function lasSparat() {
     flingor_totalt: heltal(s.flingor_totalt),
     rekord: heltal(s.rekord === undefined ? lasLagring('pixelpiste2d_rekord') : s.rekord),
     upplasta: LASTA.map(l => l.id).filter(id => Array.isArray(s.upplasta) && s.upplasta.includes(id)),
-    hemtips: s.hemtips === true,       // texten om hemskärmen har visats
     musik: s.musik !== false,          // musiken är på tills man stänger av den med notknappen
     duckat: s.duckat === true,         // ducktipset har visats (visas bara en gång)
     val: s.val && typeof s.val === 'object' && !Array.isArray(s.val) ? s.val : {},
@@ -366,24 +365,18 @@ function spara() { try { localStorage.setItem(SPARPLATS, JSON.stringify(spar)); 
 // upplåsningen. Parametern tas sedan bort ur adressen, så att en omladdning inte nollställer igen.
 if (['rekord', 'allt'].includes(params.get('nollstall'))) {
   spar.rekord = 0;
-  if (params.get('nollstall') === 'allt') { spar.flingor_totalt = 0; spar.upplasta = []; spar.hemtips = false; spar.duckat = false; }
+  if (params.get('nollstall') === 'allt') { spar.flingor_totalt = 0; spar.upplasta = []; spar.duckat = false; }
   spara();
   const u = new URL(location.href); u.searchParams.delete('nollstall'); history.replaceState(null, '', u);
 }
 // ---------- Tipset om hemskärmen ----------
-// Safari kan radera sparat efter sju dagar utan besök, men inte för sidor på hemskärmen.
-// Texten visas en enda gång, på startskärmen, bara i Safari på iPhone eller iPad och bara
-// när spelet inte redan öppnats från hemskärmen. ?hemtips=ja visar den alltid (för att testa).
-const HEMTIPS = { rader: ['LÄGG TILL PÅ', 'HEMSKÄRMEN', 'SÅ SPARAS', 'DITT REKORD'], x: 3, y: 46, storlek: 0.45 };
+// I webbläsaren på telefon och surfplatta står det alltid på startskärmen, och under ROTERA TELEFONEN, att man kan
+// spara spelet på hemskärmen för fullskärm (ägaren). Inte när spelet är öppnat från hemskärmen, och inte inne i
+// andra appar, där det inte går att spara. ?hemtips=ja visar den alltid (för att testa).
+const HEMTIPS = { rader: ['SPARA PÅ', 'HEMSKÄRMEN', 'FÖR FULLSKÄRM'], x: 3, y: 48, storlek: 0.45 };
 const HEMTIPS_TEST = params.get('hemtips') === 'ja';
-function iSafariPaIphone() {
-  const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  const annan = /CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram/.test(ua);
-  const hemma = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-  return ios && !annan && !hemma;
-}
-let hemtips = HEMTIPS_TEST || (!spar.hemtips && iSafariPaIphone());   // ska visas tills första åket börjar
+const FRAN_HEMSKARMEN = navigator.standalone === true || ['standalone', 'fullscreen'].some(l => window.matchMedia('(display-mode: ' + l + ')').matches);
+const hemtips = HEMTIPS_TEST || (!DATOR && !FRAN_HEMSKARMEN && !/GSA|FBAN|FBAV|Instagram/.test(navigator.userAgent));
 // ---------- Upplåsning (se LASTA) ----------
 const lasFor = (pid, vid) => LASTA.find(l => l.plagg === pid && l.val.includes(vid) && !spar.upplasta.includes(l.id)) || null;
 const figurLas = id => LASTA.find(l => l.figur === id && !spar.upplasta.includes(l.id)) || null;
@@ -2019,7 +2012,7 @@ function nyttSpel() {
   stoppaMelodi(); slutaMjukt(); infart = W + 40 + KANT.h * LCELL;
   hinder.length = 0; fangflingor.length = 0; gnistor.length = 0; flingor_denna_tur = 0; konturTid = 0; nollaMatare(); nollaSkidspar(); extraKvar = Math.random() < (FIGURER[val.figur].extraLivChans || 0) ? 1 : 0; kraschBlink = 0; nastaFlinga = flingLucka(); planS = [[-99, -99]]; nastaTyp = null; Object.assign(foljd, { ducka: false, antal: 0, par: false }); avstand = 0; stracka = 0; poang = 0; jt = -1; snurr = -1; volt = -1; t = 0; replikTid = -99; lottaReplik(); duckKvar = 0; duckHall = null; fall.kvar = 0; hoppaSen = false; nastaAvstand = farten() * 1.5;   // första hindret efter ca 1,5 s
   tillstand = 'spel'; elInfo.textContent = ''; visaPoang();
-  nyttRekord = false; konfetti.length = 0; hemtips = false;
+  nyttRekord = false; konfetti.length = 0;
   if (upplast.length && upplast[0].liv) upplast.shift();   // hör till förra åket
   // en menyknapp som har fokus skulle annars ta emot mellanslaget som hopp
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -2713,7 +2706,6 @@ function visaUpplast(nya) {
 // för på högkant är texten för liten att läsa.
 function ritaHemtips() {
   if (!hemtips || tillstand !== 'meny' || !ligger()) return;
-  if (!spar.hemtips) { spar.hemtips = true; spara(); elInfo.textContent += ' Lägg till på hemskärmen så sparas ditt rekord.'; }
   const prick = Math.max(1, Math.round(cellDev * HEMTIPS.storlek));
   HEMTIPS.rader.forEach((s, i) => skrivLiten(s, HEMTIPS.x, (DATOR ? HOJD - 14 : HEMTIPS.y) + i * 8 * prick / cellDev, FS.mork, prick));
 }
@@ -3044,6 +3036,12 @@ function visaVrid() {
   const dold = ligger() || (DATOR && !vill && tillstand !== 'spel');
   if (elVrid.hidden !== dold) {
     elVrid.hidden = dold;
+    // Stående i webbläsaren går sidan att dra i, så att Safaris menyrad kommer fram (ägaren). Den börjar lite nerrullad,
+    // för raden visas när man drar nedåt. Liggande är sidan låst igen.
+    const rulla = !dold && !DATOR && !FRAN_HEMSKARMEN;
+    document.documentElement.classList.toggle('rulla', rulla);
+    window.scrollTo(0, rulla ? 60 : 0);
+    if (dold) { anpassa(); ritaKnappar(); }
     document.querySelector('meta[name="theme-color"]').content = dold ? '#1c2876' : VRIDFARGER[0];   // Safaris fält i sidans rosa
   }
   if (!dold) ritaVridbakgrund();
@@ -3051,7 +3049,7 @@ function visaVrid() {
 // Bakgrunden till ROTERA TELEFONEN: mörklila i mitten som tonar ut i rutiga pixlar till sidans ljusrosa både uppåt
 // och nedåt (ägaren), så att det inte blir någon kant mot Safaris fält. Första färgen = bakgrunden i stil.css.
 const VRIDFARGER = ['#f3e2ed', '#e3bfee', '#c98bea', '#9a4fc4', '#70148f', '#3e0051'];
-const VRIDPIXEL = 5, VRIDMITT = 0.32;  // skärmpunkter per pixel, andel av höjden som är helt mörklila
+const VRIDPIXEL = 5, VRIDMITT = 0.4;  // skärmpunkter per pixel, andel av höjden som är helt mörklila
 const RUTNAT = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 let vridMatt = '';
 function ritaVridbakgrund() {
@@ -3068,11 +3066,22 @@ function ritaVridbakgrund() {
 }
 // ROTERA TELEFONEN i ägarens pixelbokstäver, två rader. Storleken sätts i stil.css.
 function ritaVridtext() {
-  const rader = ['ROTERA', 'TELEFONEN'], c = document.getElementById('vridtext'), g = c.getContext('2d'), bredd = Math.max(...rader.map(textBredd));
-  c.width = bredd; c.height = 5 + 8; g.fillStyle = '#ffffff';
+  ritaVridrader('vridtext', ['ROTERA', 'TELEFONEN'], '#ffffff');
+  const tips = document.getElementById('vridtips'); tips.hidden = !hemtips;
+  if (hemtips) ritaVridrader('vridtips', ['SPARA PÅ HEMSKÄRMEN', 'FÖR FULLSKÄRM'], '#e3bfee');
+}
+function ritaVridrader(id, rader, farg) {
+  const over = 3, c = document.getElementById(id), g = c.getContext('2d'), bredd = Math.max(...rader.map(textBredd));
+  c.width = bredd; c.height = over + 5 + 10 * (rader.length - 1); g.fillStyle = farg;
   rader.forEach((s, i) => {
     let px = Math.floor((bredd - textBredd(s)) / 2);
-    for (const ch of s) { const t_ = GLYFER[ch]; t_.rader.forEach((rad, ry) => { for (let rx = 0; rx < rad.length; rx++) if (rad[rx] === '#') g.fillRect(px + rx, i * 8 + ry, 1, 1); }); px += t_.rader[0].length + 1; }
+    for (const ch of s) {
+      if (ch === ' ') { px += MELLANSLAG; continue; }
+      const t_ = GLYFER[ch], rad1 = (rad, ry) => { for (let rx = 0; rx < rad.length; rx++) if (rad[rx] === '#') g.fillRect(px + rx, over + i * 10 + ry, 1, 1); };
+      if (t_.over) t_.over.forEach((rad, j) => rad1(rad, j - 1 - t_.over.length));
+      t_.rader.forEach(rad1);
+      px += t_.rader[0].length + 1;
+    }
   });
 }
 
