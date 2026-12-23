@@ -1310,12 +1310,20 @@ function klar() {
 }
 
 // ---------- Bilder ----------
+// Alla bilder ligger också samlade i bilder.json (gjord med packa_bilder.ps1), så att sidan hämtar en
+// fil i stället för hundratals. Saknas en bild där hämtas den som vanligt. På den egna datorn används
+// alltid bildfilerna, så att en ändrad bild syns direkt. ?paket=ja använder bilder.json även där.
+let bildpaket = {};
+async function laddaPaket() {
+  if (['127.0.0.1', 'localhost'].includes(location.hostname) && params.get('paket') !== 'ja') return;
+  try { const svar = await fetch('bilder.json'); if (svar.ok) bildpaket = await svar.json(); } catch (e) { /* bilderna hämtas en och en */ }
+}
 function ladda(src) {
   return new Promise((ok, fel) => {
     const i = new Image();
     i.onload = () => ok(i);
     i.onerror = () => fel(new Error('Kunde inte ladda ' + src));
-    i.src = src;
+    i.src = bildpaket[src] ? 'data:image/png;base64,' + bildpaket[src] : src;
   });
 }
 // Förstora en eller flera bilder (lager) till en canvas, utan utjämning
@@ -1387,6 +1395,7 @@ const figurMitt = p => FIGURER[val.figur].mitt[p];
 let figurbilder = {};
 
 async function laddaAllt() {
+  await laddaPaket();
   await laddaFigurer();
   const filer = {};
   Object.values(TYPER).forEach(t => { filer[t.bild] = 'bilder/hinder/' + t.bild + '.png'; });
@@ -1395,6 +1404,7 @@ async function laddaAllt() {
   const namn = Object.keys(filer);
   const bilder = await Promise.all(namn.map(n => ladda(filer[n])));
   kallbilder = {}; namn.forEach((n, i) => { kallbilder[n] = bilder[i]; });
+  bildpaket = {};                       // behövs inte längre
   lasBakgrund();
   forstoraAlla();
 }

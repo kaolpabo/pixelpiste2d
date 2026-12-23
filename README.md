@@ -18,3 +18,5 @@ Adressparametrar:
 
 Testa lokalt på Windows: dubbelklicka på `testa_lokalt.cmd`. Spelet öppnas i webbläsaren; stäng det svarta fönstret när du är klar.
 Med Python: `python3 -m http.server 8000` och öppna http://localhost:8000
+
+Innan spelet läggs ut, om någon bild har ändrats: kör `packa_bilder.ps1`. Den samlar bilderna i `bilder.json`, så att sidan laddar snabbt.
