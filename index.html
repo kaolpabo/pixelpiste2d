@@ -2,11 +2,23 @@
 <html lang="sv">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#1c2876">
   <meta name="apple-mobile-web-app-title" content="pixelpiste2d">
   <title>pixelpiste2d</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/png" href="ikoner/ikon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="ikoner/ikon-180.png">
+  <link rel="manifest" id="manifest" href="manifest.json">
+  <!-- Figurlänkarna (?for=z) har varsitt manifest, så att spelet på hemskärmen börjar med samma figur -->
+  <script>
+    (function () {
+      var f = (new URLSearchParams(location.search).get("for") || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (["as", "ph", "pa", "b", "mm", "z"].indexOf(f) >= 0) document.getElementById("manifest").href = "manifest-" + f + ".json";
+    })();
+  </script>
   <link rel="stylesheet" href="stil.css">
 </head>
 <body>
@@ -30,7 +42,7 @@
   </div>
   <div id="vrid" hidden role="alert">
     <div class="telefon" aria-hidden="true"></div>
-    <p>Vrid telefonen så att den ligger.<br>Då börjar banan.</p>
+    <canvas id="vridtext" role="img" aria-label="Rotera telefonen"></canvas>
   </div>
   <script src="spel.js"></script>
 </body>

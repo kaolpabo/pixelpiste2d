@@ -18,6 +18,10 @@ const SKALA = DATOR ? 1.5 : 1;
 const sk = v => Math.round(v * SKALA);
 const BRED = sk(128), HOJD = sk(60);
 const W = BRED * LCELL, H = HOJD * LCELL;
+// På telefon och surfplatta ligger scenen inom den säkra ytan (inte under kameran eller hemstrecket), och
+// himmel, berg och snö ritas vidare ut till skärmens kanter i samma pixlar. KANT = så många extra bildpixlar åt
+// vänster, höger, uppåt och neråt (anpassa). Alla lägen räknas i scenen, så extra pixlar har minus eller > BRED.
+const KANT = { v: 0, h: 0, o: 0, n: 0 };
 
 const params = new URLSearchParams(location.search);
 
@@ -599,7 +603,7 @@ function dronarLagen(bild, ty) {
 const Y_MJUK0 = Math.round(H * 0.611), Y_MJUK1 = Y_MJUK0 + Math.round(W * 93 / 768);
 const Y_PLAN = Math.round(H * 0.758), Y_TRAPPA0 = Y_MJUK0;
 function markY(px) {
-  px = Math.max(0, Math.min(W, px));
+  px = Math.max(-KANT.v * LCELL, Math.min(W + KANT.h * LCELL, px));
   if (BACKE === 'plan') return Y_PLAN;
   if (BACKE === 'mjuk') return Y_MJUK0 + (Y_MJUK1 - Y_MJUK0) * px / W;
   return Y_TRAPPA0 + LCELL * Math.floor(px / (8 * LCELL)); // 1 bildpixel ner per 8 åt sidan
@@ -671,7 +675,8 @@ const OY = Math.round(Y_MJUK0 / LCELL - 220 / 6);
 // Bergen står stilla (ägarens val). Sätt t.ex. 1 och 2,5 för att låta dem glida långsamt.
 const FART_BERG_BAK = 0, FART_BERG_FRAM = 0;
 // Extra kopior av de små stjärnorna på datorn (förskjutning i bildpixlar), så att kanterna inte är tomma
-const STJARNKOPIOR = DATOR ? [[-128, 0], [128, 0], [-64, -18], [64, -18]] : [];
+// På telefonen fyller de bara kanterna utanför scenen
+const STJARNKOPIOR = [[-128, 0], [128, 0], [-64, -18], [64, -18]];
 
 // ---------- Poängruta (efter ägarens skiss) ----------
 // Poäng till vänster, kronan (rekord) i mitten, rekordet till höger. Ritas i
@@ -712,17 +717,36 @@ function anpassa() {
   const cssB = yta.clientWidth, cssH = yta.clientHeight;
   // Största heltalsstorlek per bildpixel som ryms både på bredden och höjden
   cellDev = Math.max(2, Math.floor(Math.min(cssB * dpr / BRED, cssH * dpr / HOJD)));
-  cv.width = cellDev * BRED; cv.height = cellDev * HOJD;
+  if (!DATOR) {
+    const sk_ = document.body.getBoundingClientRect(), y = yta.getBoundingClientRect(), b = cellDev * BRED, h = cellDev * HOJD;
+    const vx = Math.round((y.left - sk_.left + (y.width - b / dpr) / 2) * dpr), vy = Math.round((y.top - sk_.top + (y.height - h / dpr) / 2) * dpr);   // scenens hörn i skärmpixlar
+    const antal = px => Math.max(0, Math.ceil(px / cellDev - 0.01));
+    Object.assign(KANT, { v: antal(vx), o: antal(vy), h: antal(sk_.width * dpr - vx - b), n: antal(sk_.height * dpr - vy - h) });
+    Object.assign(cv.style, { position: 'absolute', left: ((vx - KANT.v * cellDev) / dpr - (y.left - sk_.left)) + 'px', top: ((vy - KANT.o * cellDev) / dpr - (y.top - sk_.top)) + 'px' });
+  }
+  cv.width = cellDev * (BRED + KANT.v + KANT.h); cv.height = cellDev * (HOJD + KANT.o + KANT.n);
   cv.style.width = (cv.width / dpr) + 'px';
   cv.style.height = (cv.height / dpr) + 'px';
-  // avståndet från ytans högra kant till bildens, så att menyn och MENY hamnar inne i bilden
-  yta.style.setProperty('--kant', Math.max(0, (cssB - cv.width / dpr) / 2) + 'px');
+  // avståndet från ytans högra kant till scenens, så att menyn och MENY hamnar inne i bilden
+  yta.style.setProperty('--kant', Math.max(0, (cssB - cellDev * BRED / dpr) / 2) + 'px');
   const s = cellDev / LCELL;          // logiska pixlar -> riktiga pixlar
-  x.setTransform(s, 0, 0, s, 0, 0);
+  x.setTransform(s, 0, 0, s, KANT.v * cellDev, KANT.o * cellDev);
   if (kallbilder) forstoraAlla();
+}
+// Scenens ruta på skärmen, utan de extra kanterna
+function scenRuta() {
+  const r = cv.getBoundingClientRect(), p = r.width / (BRED + KANT.v + KANT.h);
+  return { left: r.left + KANT.v * p, top: r.top + KANT.o * p, width: BRED * p, height: HOJD * p };
 }
 window.addEventListener('resize', () => { anpassa(); ritaKnappar(); });
 window.addEventListener('orientationchange', () => setTimeout(() => { anpassa(); ritaKnappar(); }, 200));
+// iPhone kan ändra den säkra ytan en stund efter vridningen, utan att säga till: mät om när ytan ändras
+let ytMatt = '';
+if (!DATOR && window.ResizeObserver) new ResizeObserver(() => {
+  const r = yta.getBoundingClientRect(), matt = [r.left, r.top, r.width, r.height].join();
+  if (ytMatt && matt !== ytMatt) { anpassa(); ritaKnappar(); }
+  ytMatt = matt;
+}).observe(yta);
 
 const elPoang = document.getElementById('poang');
 const elInfo = document.getElementById('info');
@@ -898,7 +922,7 @@ function glimmaMusik() {
 // vänster, utom i STYLA där rutorna ligger till vänster och platsen nere till höger är ledig.
 let musikPlats = '';
 function placeraMusikknapp() {
-  const r = cv.getBoundingClientRect(), y = elYta.getBoundingClientRect(), k = KNAPPAR.musik, l = KNAPPAR.lat, s = r.width / BRED, luft = 10;   // luft = .pixelknapp i stil.css
+  const r = scenRuta(), y = elYta.getBoundingClientRect(), k = KNAPPAR.musik, l = KNAPPAR.lat, s = r.width / BRED, luft = 10;   // luft = .pixelknapp i stil.css
   const uppe = tillstand === 'figur' && !DATOR && stylaT < 0.5, kol = uppe ? 2 : BRED - l.kant - l.w - l.mellan - k.w, rad = uppe ? 2 : Math.round(HOJD * START.knapp);
   const left = Math.round(r.left - y.left + kol * s - luft), top = Math.round(r.top - y.top + rad * s - luft);
   if (left + ':' + top === musikPlats) return; musikPlats = left + ':' + top;
@@ -1034,7 +1058,7 @@ function skriv(s, px, py, farg) {
 // Samma typsnitt i mindre storlek: prick = skärmpixlar per bokstavspixel (heltal, så att det
 // blir skarpt). px, py i bildpixlar och får vara bråk.
 function skrivLiten(s, px, py, farg, prick) {
-  let sx = Math.round(px * cellDev); const sy = Math.round(py * cellDev);
+  let sx = Math.round(px * cellDev) + KANT.v * cellDev; const sy = Math.round(py * cellDev) + KANT.o * cellDev;
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = farg;
   const rita1 = (rad, ry) => { for (let rx = 0; rx < rad.length; rx++) if (rad[rx] === '#') x.fillRect(sx + rx * prick, sy + ry * prick, prick, prick); };
   for (const ch of s) {
@@ -1187,7 +1211,7 @@ function ritaFigurskarm() {
   }
   if (ut < 1) {
     // panelen, staplarna, STYLA och KLAR glider ut till höger kant av scenen
-    const dx = Math.round(ut * (BRED - ox - FS.panel.x + 1)), o = ox + dx;
+    const dx = Math.round(ut * (BRED + KANT.h - ox - FS.panel.x + 1)), o = ox + dx;
     const p = FS.panel;
     if (!pratar()) fyll(o + p.x, oy + p.y, p.w, p.h, p.farg);   // pratbubblan står på samma plats
     const egenskaper = last ? fig.egenskaper.map(() => ['???', 0, FS.stapel.antal]) : fig.egenskaper || EGENSKAPER.map((ord, i) => !i && fig.forsta ? [...fig.forsta, FS.stapel.antal]
@@ -1209,7 +1233,7 @@ function ritaFigurskarm() {
   if (pratar()) ritaFigurcitat(ox, oy);
   if (in_ > 0) {
     // rutorna glider in från scenens kanter: vänster kolumn från vänster, höger från höger
-    const vanster = Math.round((1 - in_) * (ox + FS.ruta.w + 2)), hoger = Math.round((1 - in_) * (BRED - ox - 86 + 1));
+    const vanster = Math.round((1 - in_) * (KANT.v + ox + FS.ruta.w + 2)), hoger = Math.round((1 - in_) * (BRED + KANT.h - ox - 86 + 1));
     FS.rutor.forEach(r => ritaRuta(r, ox + r.x + (r.x < 64 ? -vanster : hoger), oy + r.y));
     ritaFsKnapp(FS.stylaKlar, ox + hoger, oy);
   }
@@ -1249,7 +1273,7 @@ function bildRuta(bx, by, bw, bh) {
   // bildpixlar på figurskärmen -> skärmpunkter inne i #yta
   // Utan zoom står skissen i mitten av scenen (fsX, fsY); inzoomad fyller den hela duken.
   const z = fsZoom(), ix = z === 1 ? fsX() : 0, iy = z === 1 ? fsY() : 0;
-  const r = cv.getBoundingClientRect(), y = elYta.getBoundingClientRect(), s = r.width / BRED * z;
+  const r = scenRuta(), y = elYta.getBoundingClientRect(), s = r.width / BRED * z;
   return [r.left - y.left + (ix + bx) * s, r.top - y.top + (iy + by) * s, bw * s, bh * s];
 }
 let fsFas = 'vanlig';
@@ -1257,7 +1281,7 @@ function placeraFigurknappar() {
   if (tillstand !== 'figur') return;
   // under övergången går inga knappar att trycka på
   const fas = stylaT === 0 ? 'vanlig' : stylaT === 1 ? 'styla' : 'ingen';
-  const rr = cv.getBoundingClientRect();
+  const rr = scenRuta();
   const nyckel = [rr.left, rr.top, rr.width, fas, val.figur, BRED, fsZoom()].join(':');
   if (nyckel === fsPlats) return; fsPlats = nyckel;
   const iFokus = elFigurknappar.contains(document.activeElement) || document.activeElement === document.body;
@@ -1907,11 +1931,12 @@ function tandSkidspar(typ) {
 function ritaSkidspar(kamX) {
   const s = skidspar, M = s.typ.monster, B = M[0].length;
   const bak = Math.round((XC - 39 - kamX) / LCELL);     // skidornas bakände (39: se NY_MITT.sida)
-  if (tillstand !== 'spel' || s.till < s.sist - bak) return;
+  const langst = Math.min(63, bak + KANT.v);            // ända ut till skärmens kant (hojd minns 64)
+  if (tillstand !== 'spel' || s.till < s.sist - langst) return;
   const F = s.typ === SKIDFLAMMA ? SKIDFLAMMA : null;
   if (F && (lugnt || s.kvar <= 0)) return;
   const nu = performance.now() / 1000, langd = F && F.langd * Math.min(1, s.kvar / F.slut);
-  for (let d = 1; d <= bak; d++) {
+  for (let d = 1; d <= langst; d++) {
     const plats = s.sist - d;
     if (plats < s.fran || plats > s.till) continue;
     const kol = ((plats - s.fran) % B + B) % B, px = bak - d;
@@ -1991,7 +2016,7 @@ rekord = spar.rekord;
 
 function visaPoang() { elPoang.textContent = tillstand === 'meny' ? '' : 'Poäng ' + poang + ' · Rekord ' + rekord + ' · Flingor ' + flingor_denna_tur; }
 function nyttSpel() {
-  stoppaMelodi(); slutaMjukt();
+  stoppaMelodi(); slutaMjukt(); infart = W + 40 + KANT.h * LCELL;
   hinder.length = 0; fangflingor.length = 0; gnistor.length = 0; flingor_denna_tur = 0; konturTid = 0; nollaMatare(); nollaSkidspar(); extraKvar = Math.random() < (FIGURER[val.figur].extraLivChans || 0) ? 1 : 0; kraschBlink = 0; nastaFlinga = flingLucka(); planS = [[-99, -99]]; nastaTyp = null; Object.assign(foljd, { ducka: false, antal: 0, par: false }); avstand = 0; stracka = 0; poang = 0; jt = -1; snurr = -1; volt = -1; t = 0; replikTid = -99; lottaReplik(); duckKvar = 0; duckHall = null; fall.kvar = 0; hoppaSen = false; nastaAvstand = farten() * 1.5;   // första hindret efter ca 1,5 s
   tillstand = 'spel'; elInfo.textContent = ''; visaPoang();
   nyttRekord = false; konfetti.length = 0; hemtips = false;
@@ -2085,8 +2110,8 @@ function slut() {
 }
 // ---------- Ducka ----------
 // Telefon: svep nedåt, håll kvar fingret för att ducka längre. Dator: pil ner.
-// Telefonens tryck hoppar direkt, så ett svep nedåt hinner börja hoppa: det hoppet avbryts
-// och figuren är snabbt nere igen. Högre upp i luften störtar figuren ner och duckar direkt.
+// Telefonens tryck väntar ett ögonblick (VANTA), så att ett svep nedåt duckar utan att hoppa först.
+// Kommer svepet senare än så avbryts hoppet och figuren är snabbt nere igen. Högre upp i luften störtar figuren ner och duckar direkt.
 let duckKvar = 0;                      // sekunder kvar att ducka
 let duckHall = null;                   // det som håller kvar: fingrets id eller 'tangent'
 const fall = { kvar: 0, hojd: 0, tid: 1 };
@@ -2111,7 +2136,7 @@ function uppdateraDuck(dt) {
 }
 function hoppa() { jt = 0; hoppSkala = hoppSkalan(); duckKvar = 0; duckHall = null; fall.kvar = 0; hoppaSen = false; snurr = -1; volt = -1; spelaEffekt('hopp'); kanskeReplik(); }
 function tryck() {
-  if (!laddat) return;
+  if (!laddat || (!DATOR && !ligger())) return;   // stående telefon: bara Rotera telefonen
   if (tillstand === 'spel') {
     if (!ligger()) return;
     if (jt < 0) hoppa();                                                   // första trycket: hoppa
@@ -2151,24 +2176,45 @@ const iMenyn = e => e.target instanceof Element && e.target.closest('#meny, #men
 // Telefon: tryck för att hoppa, svep sedan åt höger (volt framåt) eller vänster
 // (volt bakåt). Svepet kan också göras direkt: trycket hoppar och svepet gör volten.
 const SVEP = { minst: 30, tid: 350 };  // skärmpunkter åt sidan, millisekunder
-let svep = null;                       // { id, x, y, tid, klar }
+// Under åket avgörs ett finger på skärmen inom tid ms: lyfts det eller ligger det still blir det ett hopp, rör
+// det sig nedåt blir det en duckning, utan skutt först (ägaren 2026-12-23). Är fingret redan på väg nedåt (borjan
+// skärmpunkter) väntar vi till langst. svep: så långt nedåt räcker för att ducka medan vi väntar.
+const VANTA = { tid: 70, langst: 150, borjan: 3, svep: 10 };
+let svep = null;                       // { id, x, y, dx, dy, tid, klar, vantar }
+function slappVantan() {               // det blev inget svep nedåt: hoppa nu
+  if (!svep || !svep.vantar) return;
+  clearTimeout(svep.vantar); svep.vantar = 0; tryck();
+}
 document.addEventListener('pointerdown', e => {
   if (iMenyn(e)) return;
-  svep = { id: e.pointerId, x: e.clientX, y: e.clientY, tid: performance.now(), klar: false };
-  tryck();
+  slappVantan();                       // ett finger till: det förra trycket gäller direkt
+  svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: false, vantar: 0 };
+  if (tillstand !== 'spel' || e.pointerType === 'mouse') { tryck(); return; }
+  const s = svep;
+  s.vantar = setTimeout(() => {
+    if (svep !== s || !s.vantar) return;
+    if (s.dy >= VANTA.borjan && s.dy > Math.abs(s.dx)) s.vantar = setTimeout(() => { if (svep === s) slappVantan(); }, VANTA.langst - VANTA.tid);
+    else slappVantan();
+  }, VANTA.tid);
 });
 document.addEventListener('pointermove', e => {
   if (!svep || svep.klar || e.pointerId !== svep.id || tillstand !== 'spel') return;
-  const dx = e.clientX - svep.x, dy = e.clientY - svep.y;
-  if (performance.now() - svep.tid <= SVEP.tid && dy >= DUCK.svep && dy > Math.abs(dx)) {
+  const dx = svep.dx = e.clientX - svep.x, dy = svep.dy = e.clientY - svep.y;
+  if (performance.now() - svep.tid <= SVEP.tid && dy >= (svep.vantar ? VANTA.svep : DUCK.svep) && dy > Math.abs(dx)) {
+    clearTimeout(svep.vantar); svep.vantar = 0;
     svep.klar = true; ducka(e.pointerId); return;
   }
   // mer åt sidan än nedåt (snett uppåt går bra)
   if (performance.now() - svep.tid > SVEP.tid || Math.abs(dx) < SVEP.minst || dy > Math.abs(dx)) return;
-  svep.klar = true;
+  svep.klar = true; slappVantan();     // svep åt sidan: hoppa och volta
   startaVolt(Math.sign(dx));
 });
-['pointerup', 'pointercancel'].forEach(h => document.addEventListener(h, e => { slappDuck(e.pointerId); if (svep && e.pointerId === svep.id) svep = null; }));
+['pointerup', 'pointercancel'].forEach(h => document.addEventListener(h, e => {
+  slappDuck(e.pointerId);
+  if (!svep || e.pointerId !== svep.id) return;
+  if (h === 'pointerup') slappVantan(); else clearTimeout(svep.vantar);
+  svep = null;
+}));
 document.addEventListener('keyup', e => { if (e.code === 'ArrowDown') slappDuck('tangent'); });
 window.addEventListener('blur', () => { duckHall = null; });
 // Dator: mellanslag eller pil upp hoppar. I luften: höger pil = volt framåt,
@@ -2398,10 +2444,11 @@ function nyFlinga(overallt) {
   const nara = Math.random() < 0.18;   // några flingor är närmare: ljusare och lite snabbare
   const vy = (nara ? 6 : 3.5) + Math.random() * 2;
   const s = { vy, drift: 1 + Math.random() * 1.5, fas: Math.random() * 6.28, nara };
-  if (overallt) { s.x = Math.random() * BRED; s.y = Math.random() * HOJD; return s; }
-  const uppifran = BRED * vy, franSidan = HOJD * vindNu;
-  if (Math.random() * (uppifran + franSidan) < uppifran) { s.x = Math.random() * (BRED + 2); s.y = -1 - Math.random() * 2; }
-  else { s.x = BRED + Math.random() * 2; s.y = Math.random() * HOJD; }
+  const bredd = BRED + KANT.v + KANT.h, hojd = HOJD + KANT.o + KANT.n;
+  if (overallt) { s.x = Math.random() * bredd - KANT.v; s.y = Math.random() * hojd - KANT.o; return s; }
+  const uppifran = bredd * vy, franSidan = hojd * vindNu;
+  if (Math.random() * (uppifran + franSidan) < uppifran) { s.x = Math.random() * (bredd + 2) - KANT.v; s.y = -KANT.o - 1 - Math.random() * 2; }
+  else { s.x = BRED + KANT.h + Math.random() * 2; s.y = Math.random() * hojd - KANT.o; }
   return s;
 }
 function uppdateraVader(dt) {
@@ -2415,7 +2462,7 @@ function uppdateraVader(dt) {
   const mal = snoar ? 1 : 0;
   snomangd += Math.sign(mal - snomangd) * Math.min(Math.abs(mal - snomangd), dt / SNOFALL.tona);
   // Flingorna: fler när det snöar mer. Halva antalet för den som vill ha mindre rörelse.
-  const antal = Math.round(SNOFALL.flingor * (BRED / 128) * snomangd * (lugnt ? 0.5 : 1));
+  const antal = Math.round(SNOFALL.flingor * (BRED / 128) * (1 + (KANT.v + KANT.h) / BRED) * (1 + (KANT.o + KANT.n) / HOJD) * snomangd * (lugnt ? 0.5 : 1));
   // när snöfallet tilltar sprids de nya flingorna över hela bilden (annars tar det lång
   // tid innan snön når ner till backen); flingor som faller ut kommer tillbaka från kanterna
   while (flingor.length < antal) flingor.push(nyFlinga(true));
@@ -2425,7 +2472,7 @@ function uppdateraVader(dt) {
     const s = flingor[i];
     s.y += s.vy * dt * (lugnt ? 0.6 : 1);
     s.x -= (vind * (s.nara ? 1.2 : 1) + Math.sin(s.fas + s.y / 6) * s.drift) * dt;
-    if (s.y > HOJD || s.x < -2) {
+    if (s.y > HOJD + KANT.n || s.x < -KANT.v - 2) {
       if (flingor.length > antal) flingor.splice(i, 1);   // färre flingor när snöfallet avtar
       else Object.assign(s, nyFlinga(false));
     }
@@ -2444,10 +2491,10 @@ function ritaSno() {
 // (2x1) och stående (1x2) pixlar så att den ser ut att snurra.
 function startaKonfetti() {
   konfetti.length = 0;
-  const antal = Math.round(KONFETTI.antal * (BRED / 128) * (lugnt ? 0.5 : 1));
+  const antal = Math.round(KONFETTI.antal * ((BRED + KANT.v + KANT.h) / 128) * (lugnt ? 0.5 : 1));
   for (let i = 0; i < antal; i++) {
     konfetti.push({
-      x: Math.random() * BRED, y: -2 - Math.random() * HOJD * 1.2,
+      x: Math.random() * (BRED + KANT.v + KANT.h) - KANT.v, y: -KANT.o - 2 - Math.random() * HOJD * 1.2,
       vx: (Math.random() - 0.5) * 6, vy: 14 + Math.random() * 12,
       fas: Math.random() * 6.3, varv: 4 + Math.random() * 6,
       farg: KONFETTI.fargar[i % KONFETTI.fargar.length],
@@ -2460,7 +2507,7 @@ function uppdateraKonfetti(dt) {
     k.fas += k.varv * dt;
     k.y += k.vy * dt * (lugnt ? 0.6 : 1);
     k.x += (k.vx + Math.sin(k.fas * 0.5) * 4) * dt;
-    if (k.y > HOJD + 2) konfetti.splice(i, 1);
+    if (k.y > HOJD + KANT.n + 2) konfetti.splice(i, 1);
   }
 }
 function ritaKonfetti() {
@@ -2473,7 +2520,7 @@ function ritaKonfetti() {
 // Mitt i bilden, i hela bildpixlar så att den blir skarp
 function placeraMeny() {
   if (elMenyknapp.hidden) return;
-  const r = cv.getBoundingClientRect();
+  const r = scenRuta();
   placeraMenyknapp(r, r.width / BRED, Math.round(HOJD * START.knapp) * r.width / BRED);
 }
 // Rubrikernas lägen i bildpixlar. uy: underrubrikens överkant, prick: skärmpixlar per
@@ -2538,6 +2585,7 @@ function ritaCitat() {
   }
   rader.forEach((s, i) => skrivLiten(s, bx + (w - textBredd(s) * p) / 2, by + 2 + (i * 8 + 1.5) * p, BUBBLA.ram, prick));
 }
+let infart = W + 40;                   // här kommer hindren in, precis utanför skärmens högra kant. Fast under hela åket
 function uppdatera(dt) {
   if (vill && ligger()) { vill = false; nyttSpel(); return; }
   if (tillstand !== 'spel' || !ligger()) return;   // pausa när telefonen är stående
@@ -2553,7 +2601,7 @@ function uppdatera(dt) {
     const typ = nastaTyp || slumpaTyp();
     if (typ.ducka) visaDucktips();
     const bild = hinderBild[typ.bild];
-    const o = { typ, bild, x: W + 40 - Math.min(20, Math.max(0, avstand - nastaAvstand)) };   // exakt på pixeln
+    const o = { typ, bild, x: infart - Math.min(20, Math.max(0, avstand - nastaAvstand)) };   // exakt på pixeln
     hinder.push(o);
     // framme: åkets avstånd när hindret når gubben, ankomst: tiden, fartDa: farten då. Farten ökar medan
     // hindret är på väg, så luckan räknas med farten vid framkomsten.
@@ -2574,11 +2622,11 @@ function uppdatera(dt) {
     const steg = () => farten(Math.floor((framme + fartDa * g) / 48)) * g;
     const nasta = () => ankomst + restid(framme, framme + steg());
     while (g < 4 && !planSteg(planS, nastaTyp, nasta(), farten(Math.floor((framme + steg()) / 48))).length) g += 0.05;
-    nastaAvstand = avstand + o.x - (W + 40) + steg() - (hinderBild[nastaTyp.bild].w - bild.w) / 2;
+    nastaAvstand = avstand + o.x - infart + steg() - (hinderBild[nastaTyp.bild].w - bild.w) / 2;
     if (flinga) { nyFangflinga(o.x + bild.w / 2 + steg() / 2); nastaFlinga = stracka + flingLucka(); }
   }
   hinder.forEach(o => { o.x -= fart * dt; });
-  while (hinder.length && hinder[0].x < -120) hinder.shift();
+  while (hinder.length && hinder[0].x < -120 - KANT.v * LCELL) hinder.shift();
   const jy = hoppHojd();
   kraschBlink = Math.max(0, kraschBlink - dt);
   uppdateraFlingor(dt, fart, jy);
@@ -2609,7 +2657,7 @@ function uppdateraFlingor(dt, fart, jy) {
     const f = fangflingor[i], hojd = flingHojd(f);
     f.x -= fart * dt;
     if ((jt >= 0 || fall.kvar > 0) && Math.abs(f.x - XC) < nara && hojd - halv < topp && hojd + halv > jy) { fangflingor.splice(i, 1); fangaFlinga(f, hojd); }
-    else if (f.x < -60) fangflingor.splice(i, 1);
+    else if (f.x < -60 - KANT.v * LCELL) fangflingor.splice(i, 1);
   }
 }
 function fangaFlinga(f, hojd) {
@@ -2695,17 +2743,18 @@ function hoppHojd() { return jt < 0 ? fall.hojd * (1 - (1 - fall.kvar / fall.tid
 // ---------- Ritning ----------
 function bildruta(b, cx, cy) { x.drawImage(b.c, cx * LCELL, cy * LCELL, b.w, b.h); }
 function kant() {
+  const fran = -KANT.v * LCELL, till = W + KANT.h * LCELL;
   if (BACKE === 'trappa') {
     const p = [];
-    for (let px = 0; px < W; px += 8 * LCELL) { const y = markY(px); p.push([px, y], [px + 8 * LCELL, y]); }
+    for (let px = 8 * LCELL * Math.floor(fran / (8 * LCELL)); px < till; px += 8 * LCELL) { const y = markY(px); p.push([px, y], [px + 8 * LCELL, y]); }
     return p;
   }
-  return [[0, markY(0)], [W, markY(W)]];
+  return [[fran, markY(fran)], [till, markY(till)]];
 }
 function ritaBerg(b, rad, fart) {
   const bredd = b.w / LCELL;                        // bergraden (bild + spegelbild) i bildpixlar
   const forskjut = Math.floor(t * fart) % bredd;
-  for (let k = 0; (k * bredd - forskjut) < BRED; k++) bildruta(b, k * bredd - forskjut, rad);
+  for (let k = Math.floor((forskjut - KANT.v) / bredd); (k * bredd - forskjut) < BRED + KANT.h; k++) bildruta(b, k * bredd - forskjut, rad);
 }
 // Små stjärnor gnistrar i otakt: starka, svaga eller släckta en kort stund. Venus lyser stadigt.
 // De har en egen klocka, så att de gnistrar även i menyn och efter en krasch. Vid minska rörelse lyser de stadigt.
@@ -2722,7 +2771,9 @@ function ritaStjarnor(stjarnor) {
     platser.forEach(([dx, dy], i) => {
       if (i > 0 && s.venus) return;                 // Venus finns bara en gång
       const px = s.x + OX + dx, py = s.y + OY + dy;
-      if (px >= 0 && px < BRED && py >= 0) x.fillRect(px * LCELL, py * LCELL, LCELL, LCELL);
+      const inne = px >= 0 && px < BRED && py >= 0;
+      if (!DATOR && i > 0 && inne) return;
+      if (px >= -KANT.v && px < BRED + KANT.h && py >= -KANT.o) x.fillRect(px * LCELL, py * LCELL, LCELL, LCELL);
     });
   });
   x.globalAlpha = 1;
@@ -2822,12 +2873,13 @@ function figurOchKontur(b, kontur, px, py, pose) {
 }
 function ritaScen() {
   x.imageSmoothingEnabled = false;
+  const vk = -KANT.v * LCELL, hk = W + KANT.h * LCELL, ok = -KANT.o * LCELL, nk = H + KANT.n * LCELL;   // skärmens kanter
   // Klockan väljer bakgrund och var solen och månen står
   const h = timme(), sc = scener[dygnsdel(h).bakgrund];
   // Himlen rad för rad. På datorn förlängs den med översta och nedersta raden.
-  for (let i = 0; i < HOJD; i++) {
+  for (let i = -KANT.o; i < HOJD + KANT.n; i++) {
     x.fillStyle = sc.rader[Math.max(0, Math.min(sc.rader.length - 1, i - OY))];
-    x.fillRect(0, i * LCELL, W, LCELL);
+    x.fillRect(vk, i * LCELL, hk - vk, LCELL);
   }
   // Poängsiffrorna: mörklila på ljus himmel, vita på mörk (t.ex. natten)
   siffraFarg = RUTA.bakgrund ? RUTA.siffra : (ljushet(sc.rader[Math.max(0, Math.min(sc.rader.length - 1, RUTA.y + 2 - OY))]) < 0.3 ? '#ffffff' : RUTA.siffra);
@@ -2841,7 +2893,7 @@ function ritaScen() {
   const { bage } = HIMLAKROPPAR;
   himmelRuta = null;
   const iBagen = (punkter, f, farg) => {
-    const bx = Math.round(-10 + f * (BRED + 20));
+    const bx = Math.round(-10 - KANT.v + f * (BRED + KANT.v + KANT.h + 20));
     const by = Math.round(bage.botten - (bage.botten - bage.topp) * Math.sin(Math.PI * f)) + OY;
     // sticker den fram bakom pratbubblan göms hela, så att det inte blir en halv måne
     if (yta && punkter.some(p => bx + p.dx >= yta.x0 && bx + p.dx < yta.x1 && by + p.dy >= yta.y0 && by + p.dy < yta.y1)) return;
@@ -2868,22 +2920,24 @@ function ritaScen() {
   // När det snöar blir himlen och bergen disiga
   if (snomangd > 0) {
     x.globalAlpha = SNOFALL.dis * snomangd; x.fillStyle = SNOFALL.disFarg;
-    x.fillRect(0, 0, W, H); x.globalAlpha = 1;
+    x.fillRect(vk, ok, hk - vk, nk - ok); x.globalAlpha = 1;
   }
   // Marken
   const kp = kant();
   x.fillStyle = sc.sno; x.beginPath(); x.moveTo(kp[0][0], kp[0][1]);   // snöns färg från ägarens bild
   kp.slice(1).forEach(p => x.lineTo(p[0], p[1]));
-  x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fill();
+  x.lineTo(hk, nk); x.lineTo(vk, nk); x.closePath(); x.fill();
   x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = sc.kant; x.lineWidth = 3;
   x.beginPath(); x.moveTo(kp[0][0], kp[0][1]); kp.slice(1).forEach(p => x.lineTo(p[0], p[1])); x.stroke();
   if (BACKE !== 'trappa') {
     x.strokeStyle = sc.spar; x.lineWidth = 2;
     const sv = t * 45;
-    [18, 38, 58].forEach((k, n) => {
+    // fler spår om skärmen fortsätter långt nedanför scenen (surfplatta)
+    for (let n = 0; n < 3 + Math.ceil(KANT.n * LCELL / 20); n++) {
+      const k = 18 + n * 20;
       x.setLineDash([22 + n * 8, 66]); x.lineDashOffset = sv * (1 + k / 70);
-      x.beginPath(); x.moveTo(0, markY(0) + k); x.lineTo(W, markY(W) + k); x.stroke();
-    });
+      x.beginPath(); x.moveTo(vk, markY(vk) + k); x.lineTo(hk, markY(hk) + k); x.stroke();
+    }
     x.setLineDash([]);
   }
   if (tillstand === 'figur') { ritaSno(); ritaFigurskarm(); return; }
@@ -2894,7 +2948,7 @@ function ritaScen() {
     // hinder att ducka för hänger strax över den duckande figuren (katten är lägre än gubbarna)
     const lyft = o.typ.ducka ? figur.duck.h + LCELL : 0;
     const py = Math.round(markY(o.x - kamX + b.w / 2) + 3 - b.h - lyft);
-    if (o.typ.stang) { x.fillStyle = o.typ.stang.farg; x.fillRect(px + o.typ.stang.x * LCELL, 0, LCELL, py + 1); }
+    if (o.typ.stang) { x.fillStyle = o.typ.stang.farg; x.fillRect(px + o.typ.stang.x * LCELL, ok, LCELL, py + 1 - ok); }
     x.drawImage(b.c, px, py, b.w, b.h);
   });
   ritaFlingor(kamX);
@@ -2956,10 +3010,20 @@ function slinga(ms) {
 document.addEventListener('visibilitychange', () => { last = 0; });
 
 // Visa "vrid telefonen" när spelaren vill åka eller åker, men telefonen står
-function visaVrid() { elVrid.hidden = !((vill || tillstand === 'spel') && !ligger()); }
+// På telefon och surfplatta visas den alltid i stående läge (ägaren 2026-12-23). Åket pausas så länge.
+function visaVrid() { elVrid.hidden = ligger() || (DATOR && !vill && tillstand !== 'spel'); }
+// ROTERA TELEFONEN i ägarens pixelbokstäver, två rader. Storleken sätts i stil.css.
+function ritaVridtext() {
+  const rader = ['ROTERA', 'TELEFONEN'], c = document.getElementById('vridtext'), g = c.getContext('2d'), bredd = Math.max(...rader.map(textBredd));
+  c.width = bredd; c.height = 5 + 8; g.fillStyle = '#ffffff';
+  rader.forEach((s, i) => {
+    let px = Math.floor((bredd - textBredd(s)) / 2);
+    for (const ch of s) { const t_ = GLYFER[ch]; t_.rader.forEach((rad, ry) => { for (let rx = 0; rx < rad.length; rx++) if (rad[rx] === '#') g.fillRect(px + rx, i * 8 + ry, 1, 1); }); px += t_.rader[0].length + 1; }
+  });
+}
 
 let laddat = false;
-anpassa(); ritaKnappar();
+anpassa(); ritaKnappar(); ritaVridtext(); visaVrid();
 laddaAllt().then(() => {
   laddat = true; visaPoang(); byggMeny();
   elInfo.classList.add('tyst');       // texten ritas nu i pixlar; den här är kvar för skärmläsare

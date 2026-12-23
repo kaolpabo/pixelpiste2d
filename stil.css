@@ -1,10 +1,13 @@
 /* Spelet fyller hela skärmen. Poäng och text läggs ovanpå bilden. */
-html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #f3e2ed; color: #4a3a55;
-  font-family: system-ui, sans-serif; overscroll-behavior: none;
+html, body { margin: 0; padding: 0; overflow: hidden; position: fixed; inset: 0;
+  width: 100%; height: 100%; width: 100dvw; height: 100dvh;   /* hela skärmen, även när Safaris fält göms */
+  background: #f3e2ed; color: #4a3a55; font-family: system-ui, sans-serif; overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none;
   touch-action: none; /* inget dubbeltryck-zoom i Safari: två snabba tryck betyder 360 */ }
 #yta {
-  position: fixed;
-  /* håll undan från iPhonens hack och hemknapp */
+  position: absolute;
+  /* scenen med knappar och text håller undan från iPhonens kamera och hemstreck;
+     duken går ut till skärmens kanter (anpassa i spel.js) */
   top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom);
   left: env(safe-area-inset-left); right: env(safe-area-inset-right);
   display: flex; align-items: center; justify-content: center;
@@ -29,10 +32,10 @@ canvas {
 #vrid {
   position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px;
-  background: rgba(61, 45, 74, 0.92); color: #fff; text-align: center; font-size: 18px; padding: 24px;
+  background: #3e0051; color: #fff; padding: 24px;
 }
 #vrid[hidden] { display: none; }
-#vrid p { margin: 0; }
+#vrid canvas { width: min(70vw, 340px); height: auto; margin-top: 12px; }
 .telefon { width: 44px; height: 78px; border: 4px solid #fff; border-radius: 8px; animation: vrid 2.4s ease-in-out infinite; }
 @keyframes vrid { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .telefon { animation: none; transform: rotate(-90deg); } }

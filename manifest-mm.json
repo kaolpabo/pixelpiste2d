@@ -1,0 +1,16 @@
+{
+  "name": "pixelpiste2d",
+  "short_name": "pixelpiste2d",
+  "lang": "sv",
+  "start_url": "./?for=mm",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1c2876",
+  "theme_color": "#1c2876",
+  "icons": [
+    { "src": "ikoner/ikon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "ikoner/ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "ikoner/ikon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
