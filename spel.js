@@ -417,15 +417,38 @@ function stada(v) {
   Object.keys(plagg).forEach(pid => { ut[pid] = (v[pid] && har(plagg[pid].val, v[pid]) && !lasFor(pid, v[pid])) ? v[pid] : null; });
   return ut;
 }
+// ADRESSVAL: på iPhone har ikonen på hemskärmen ett eget minne, skilt från Safari, så gubben man valt i menyn kom inte med
+// (ägaren). I webbläsaren på telefon och surfplatta skrivs valet därför i adressen: ?val=z,mossa.bla (figurens
+// länknamn och sedan plaggen). Adressen följer med till ikonen. Det som sparats på enheten går före.
+const linkval = () => Object.assign({}, KARAKTARER.standard, KARAKTARER[FOR_NAMN]);
+function valUrAdressen() {
+  const [namn, ...plagg] = (params.get('val') || '').split(','), n = lankNamn(namn);
+  if (!n || !har(KARAKTARER, n) || !KARAKTARER[n].figur) return {};
+  const v = { figur: KARAKTARER[n].figur };
+  plagg.forEach(p => { const [pid, vid] = p.split('.'); if (pid !== 'figur' && har(FIGURER[v.figur].plagg, pid)) v[pid] = vid; });
+  return v;
+}
+function valTillAdressen() {
+  if (DATOR || FRAN_HEMSKARMEN) return;
+  const n = lankNamn(FIGURER[val.figur].namn), egen = stada(linkval());
+  const samma = val.figur === egen.figur && Object.keys(FIGURER[val.figur].plagg).every(p => (val[p] || null) === (egen[p] || null));
+  const u = new URL(location.href);
+  u.searchParams.delete('val');
+  // specialgubbarna har ingen länk (ägaren) och följer inte med
+  let s = u.search;
+  if (!samma && har(KARAKTARER, n)) s += (s ? '&' : '?') + 'val=' + [n, ...Object.keys(FIGURER[val.figur].plagg).filter(p => val[p]).map(p => p + '.' + val[p])].join(',');
+  if (s !== location.search) try { history.replaceState(null, '', u.pathname + s + u.hash); } catch (e) { /* för många byten på kort tid */ }
+}
 function startval() {
-  const v = Object.assign({}, KARAKTARER.standard, KARAKTARER[FOR_NAMN]);
+  const v = Object.assign(linkval(), valUrAdressen());
   Object.assign(v, har(spar.val, FOR_NAMN) ? spar.val[FOR_NAMN] : lasObjekt('pixelpiste2d_val_' + FOR_NAMN));
   // ?glasogon=bla i adressen går före allt, för att snabbt kunna testa en färg
   if (params.get('glasogon')) v.glasogon = params.get('glasogon');
   return stada(v);
 }
 let val = startval();
-function sparaVal() { spar.val[FOR_NAMN] = Object.assign({}, val); spara(); }
+function sparaVal() { spar.val[FOR_NAMN] = Object.assign({}, val); spara(); valTillAdressen(); }
+valTillAdressen();                     // även ett val från förra gången
 
 // Fysik i skärmpixlar och sekunder
 // Figurens vågräta mittpunkt, lika långt från vänsterkanten på båda storlekarna.
