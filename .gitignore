@@ -1,0 +1,9 @@
+# Engångsinstruktion till Claude Code, behövs inte i repot
+PROMPT_till_claude_code.txt
+# Den gamla figuren och förhandsbilder: sparas lokalt, ska inte vara offentliga
+bilder/figur_gammal/
+# Den gamla bakgrunden (moln, gammal måne och stjärna): sparas lokalt
+bilder/bakgrund_gammal/
+# Gamla hinder (snögubben): sparas lokalt
+bilder/hinder_gammal/
+bilder/exempel_dygn/

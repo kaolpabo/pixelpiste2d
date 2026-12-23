@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="pixelpiste2d">
+  <title>pixelpiste2d</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+  <!-- #yta är den yta spelet får fylla (utan iPhonens kantområden) -->
+  <div id="yta">
+    <canvas id="spel" role="img" aria-label="Pixelscen med en skidåkare som åker nedför en backe och hoppar över hinder. Tryck på skärmen för att hoppa, svep nedåt för att ducka."></canvas>
+    <p id="poang">Poäng 0 · Rekord 0</p>
+    <p id="info" aria-live="polite">Laddar …</p>
+    <!-- Meny för figur och kläder, visas på start- och slutskärmen -->
+    <section id="meny" hidden aria-label="Välj figur och kläder">
+      <canvas id="forhand" role="img" aria-label="Din figur med de valda kläderna"></canvas>
+      <div id="menyval"></div>
+      <!-- Startknappen, ritad i pixlar efter ägarens skiss (spel.js) -->
+      <button id="shred" class="pixelknapp" type="button" aria-label="Shred, starta banan"><canvas aria-hidden="true"></canvas></button>
+    </section>
+    <!-- Visas till höger efter en krasch och tar en tillbaka till menyn -->
+    <button id="menyknapp" class="pixelknapp" type="button" hidden aria-label="Meny"><canvas aria-hidden="true"></canvas></button>
+    <!-- Musiken av och på, och nästa låt. Syns alltid utom under åket -->
+    <button id="musikknapp" class="pixelknapp" type="button" hidden aria-label="Musik" aria-pressed="true"><canvas aria-hidden="true"></canvas></button>
+    <button id="latknapp" class="pixelknapp" type="button" hidden aria-label="Nästa låt"><canvas aria-hidden="true"></canvas></button>
+  </div>
+  <div id="vrid" hidden role="alert">
+    <div class="telefon" aria-hidden="true"></div>
+    <p>Vrid telefonen så att den ligger.<br>Då börjar banan.</p>
+  </div>
+  <script src="spel.js"></script>
+</body>
+</html>
