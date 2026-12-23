@@ -29,8 +29,18 @@ const SRGB = { colorSpace: 'srgb' };
 // iPhone och iPad visar färgerna starkare än de flesta datorskärmar, så att de ser ut som neon (ägaren). Där dämpas
 // mättnaden till FARG procent med ett CSS-filter; bilderna ändras inte. ?farg=70 provar ett annat värde (100 = som bilderna).
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const FARG = Math.max(0, Math.min(100, Number(params.get('farg')) || (IOS ? 80 : 100)));
-if (FARG < 100) { document.documentElement.classList.add('dampad'); document.documentElement.style.setProperty('--mattnad', FARG / 100); }
+// Bara mindre mättnad gjorde himlen lilagrå (ägaren), så TON vrider färgerna några grader från lila mot blått och LJUS
+// (procent) håller dem klara. ?ton=8 och ?ljus=102 provar andra värden.
+const fargval = (namn, ios, annars, minst, storst) => {
+  const v = parseFloat(params.get(namn));
+  return Number.isFinite(v) ? Math.max(minst, Math.min(storst, v)) : IOS ? ios : annars;
+};
+const FARG = fargval('farg', 88, 100, 0, 100), TON = fargval('ton', 8, 0, -30, 30), LJUS = fargval('ljus', 102, 100, 80, 120);
+if (FARG !== 100 || TON || LJUS !== 100) {
+  const rot = document.documentElement;
+  rot.classList.add('dampad');
+  rot.style.setProperty('--fargfilter', `saturate(${FARG / 100}) hue-rotate(${-TON}deg) brightness(${LJUS / 100})`);
+}
 
 // Kläder som låses upp av hur långt man kommer i backen (ägaren 2026-12-22).
 // poang: så många poäng i ett och samma åk (flingor: N i stället för poang går också, räknat

@@ -123,4 +123,4 @@ html.rulla #vrid canvas { touch-action: manipulation; }
 }
 
 /* Lugnare färger på iPhone och iPad (FARG i spel.js) */
-html.dampad #yta canvas { filter: saturate(var(--mattnad)); }
+html.dampad #yta canvas { filter: var(--fargfilter); }
