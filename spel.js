@@ -2215,11 +2215,16 @@ const SVEP = { minst: 30, tid: 350 };  // skärmpunkter åt sidan, millisekunder
 // Under åket avgörs ett finger på skärmen inom tid ms: lyfts det eller ligger det still blir det ett hopp, rör
 // det sig nedåt blir det en duckning, utan skutt först (ägaren 2026-12-23). Är fingret redan på väg nedåt (borjan
 // skärmpunkter) väntar vi till langst. svep: så långt nedåt räcker för att ducka medan vi väntar.
-const VANTA = { tid: 70, langst: 150, borjan: 3, svep: 10 };
+const VANTA = { tid: 70, langst: 150, borjan: 3, svep: 8 };
+// Så att ett svep nedåt inte blir ett hopp (ägaren 2026-12-24), utan att trycket blir trögare. knyck: ett finger som lyfts
+// efter ett kort svep nedåt duckar. angra: hoppade figuren nyss av samma finger (inom angraTid ms) räcker det här för att
+// ångra hoppet. Annars gäller DUCK.svep, när som helst så länge fingret ligger kvar, räknat på de senaste takt ms.
+// snett: så stor del av sidorörelsen räcker för att svepet ska räknas som nedåt.
+const NER = { knyck: 6, angra: 10, angraTid: 250, takt: 250, snett: 0.75 };
 let svep = null;                       // { id, x, y, dx, dy, tid, klar, vantar }
 function slappVantan() {               // det blev inget svep nedåt: hoppa nu
   if (!svep || !svep.vantar) return;
-  clearTimeout(svep.vantar); svep.vantar = 0; tryck();
+  clearTimeout(svep.vantar); svep.vantar = 0; svep.hopp = performance.now(); tryck();
 }
 // På iPhone kunde ett tryck på MENY eller musiken efter ett åk hamna på bilden bakom och starta ett nytt åk (ägaren).
 // Därför avgör fingrets plats, med marginal, om det är en knapp som trycks, och då startar banan aldrig.
@@ -2257,7 +2262,7 @@ document.addEventListener('pointerdown', e => {
   if (knapp) { knapptryck = { id: e.pointerId, knapp }; return; }
   if (iMenyn(e)) return;
   slappVantan();                       // ett finger till: det förra trycket gäller direkt
-  svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: false, vantar: 0 };
+  svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: false, vantar: 0, hopp: 0, nx: e.clientX, ny: e.clientY, nt: performance.now() };
   if (tillstand !== 'spel' || e.pointerType === 'mouse') { tryck(); return; }
   const s = svep;
   s.vantar = setTimeout(() => {
@@ -2269,7 +2274,10 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointermove', e => {
   if (!svep || svep.klar || e.pointerId !== svep.id || tillstand !== 'spel') return;
   const dx = svep.dx = e.clientX - svep.x, dy = svep.dy = e.clientY - svep.y;
-  if (performance.now() - svep.tid <= SVEP.tid && dy >= (svep.vantar ? VANTA.svep : DUCK.svep) && dy > Math.abs(dx)) {
+  const nu = performance.now(), s = svep;
+  if (e.clientY < s.ny || nu - s.nt > NER.takt) { s.nx = e.clientX; s.ny = e.clientY; s.nt = nu; }   // svepet nedåt räknas härifrån
+  const ner = e.clientY - s.ny, racker = s.vantar ? VANTA.svep : s.hopp && nu - s.hopp < NER.angraTid ? NER.angra : DUCK.svep;
+  if (ner >= racker && ner >= NER.snett * Math.abs(e.clientX - s.nx)) {
     clearTimeout(svep.vantar); svep.vantar = 0;
     svep.klar = true; ducka(e.pointerId); return;
   }
@@ -2281,7 +2289,10 @@ document.addEventListener('pointermove', e => {
 ['pointerup', 'pointercancel'].forEach(h => document.addEventListener(h, e => {
   slappDuck(e.pointerId);
   if (!svep || e.pointerId !== svep.id) return;
-  if (h === 'pointerup') slappVantan(); else clearTimeout(svep.vantar);
+  if (h !== 'pointerup') clearTimeout(svep.vantar);
+  else if (svep.vantar && e.clientY - svep.y >= NER.knyck && e.clientY - svep.y >= NER.snett * Math.abs(e.clientX - svep.x)) {
+    clearTimeout(svep.vantar); ducka(e.pointerId); slappDuck(e.pointerId);   // ett kort knyck nedåt
+  } else slappVantan();
   svep = null;
 }));
 document.addEventListener('keyup', e => { if (e.code === 'ArrowDown') slappDuck('tangent'); });
