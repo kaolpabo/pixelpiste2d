@@ -8,6 +8,7 @@ Musik: stäng av och sätt på med notknappen, som syns hela tiden utom under å
 
 Adressparametrar:
 - `?for=namn` ger en persons förval av figur och kläder (se `KARAKTARER` i `spel.js`). Man kan byta i menyn på startskärmen; valet sparas på telefonen.
+- `?for=m`, `as`, `ph`, `pa`, `b`, `mm` eller `z` startar med den figuren (för att dela spelet, t.ex. som QR-kod). Figurer som måste låsas upp går inte att välja så.
 - `?backe=plan|trappa|mjuk` väljer backens stil
 - `?klocka=21:30` visar spelet som om klockan var 21:30, `?klocka=snabb` spelar upp ett helt dygn på 48 sekunder
 - `?sno=ja` låter det snöa hela tiden, `?sno=nej` aldrig (annars snöar det ibland)

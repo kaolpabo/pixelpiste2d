@@ -323,7 +323,15 @@ const KARAKTARER = {
   exempel: { glasogon: 'bla' },
 };
 const har = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-const onskad = params.get('for');
+// Varje figur har dessutom en egen länk, för att dela spelet med olika startfigurer (ägaren): namnet med
+// små bokstäver och bara bokstäver, t.ex. ?for=m, ?for=as, ?for=mm. Figurer som låses upp på poäng får
+// ingen länk (ägaren), inte ens för den som har låst upp dem.
+const lankNamn = namn => String(namn).toLowerCase().replace(/[^a-z0-9]/g, '');
+Object.entries(FIGURER).forEach(([id, f]) => {
+  const n = lankNamn(f.namn);
+  if (n && !har(KARAKTARER, n) && !LASTA.some(l => l.figur === id)) KARAKTARER[n] = { figur: id };
+});
+const onskad = lankNamn(params.get('for') || '');
 const FOR_NAMN = (onskad && har(KARAKTARER, onskad)) ? onskad : 'standard';
 // ---------- Sparande ----------
 // Allt sparas i localStorage under en nyckel med versionsnummer, per enhet och webbläsare.
