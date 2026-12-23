@@ -3056,30 +3056,25 @@ function visaVrid() {
   const dold = ligger() || (DATOR && !vill && tillstand !== 'spel');
   if (elVrid.hidden !== dold) {
     elVrid.hidden = dold;
-    // Stående i webbläsaren är det en vanlig, olåst sida (klassen sätts först i index.html), så att Safaris menyrad går att nå (ägaren).
+    // Stående i webbläsaren är det en vanlig sida som rullar, så att Safaris menyrad går att nå (ägaren).
     // Liggande är sidan låst igen.
     const rulla = !dold && !DATOR && !FRAN_HEMSKARMEN;
     document.documentElement.classList.toggle('rulla', rulla);
-    if (window.scrollY) window.scrollTo(0, 0);
-    provaRaden(rulla);
+    window.scrollTo(0, 0);
     if (dold) { anpassa(); ritaKnappar(); }
     document.querySelector('meta[name="theme-color"]').content = dold ? '#1c2876' : VRIDFARGER[0];   // Safaris fält i sidans rosa
   }
   if (!dold) ritaVridbakgrund();
 }
-// Felsökning av Safaris menyrad: ?prov=0, 1 eller 2 visar mått på ROTERA-sidan. 1 = vanlig viewport i stående läge,
-// 2 = dessutom utan färg och rörelse (se index.html). Liggande får alltid spelets egen viewport.
-const PROV = params.get('prov');
-function provaRaden(rulla) {
-  if (!['0', '1', '2'].includes(PROV)) return;
-  document.querySelector('meta[name="viewport"]').content = rulla && PROV !== '0' ? 'width=device-width, initial-scale=1'
-    : 'width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no';
-  let p = document.getElementById('matt');
-  if (!p) { p = document.createElement('p'); p.id = 'matt'; elVrid.append(p); if (PROV === '2') p.style.color = '#000'; }
-  const hojd = enhet => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;visibility:hidden;height:100' + enhet; elVrid.append(d); const h = d.offsetHeight; d.remove(); return h; };
-  const visa = () => { p.textContent = `prov ${PROV}: fönster ${innerHeight}, liten ${hojd('svh')}, stor ${hojd('lvh')}, skärm ${screen.height}, sida ${document.documentElement.scrollHeight}, Safari ${(/Version\/([\d.]+)/.exec(navigator.userAgent) || [0, '?'])[1]}`; };
-  if (rulla) { visa(); setTimeout(visa, 1500); }
-}
+// Ett tryck på ROTERA TELEFONEN tar fram Safaris menyrad (ägaren). En sida kan inte visa raden själv, men Safari fäller ut den
+// när en sida laddas, så sidan laddas om. Mitt i ett åk görs det bara om raden verkligen är hopfälld, för åket går förlorat:
+// lagret är 100svh högt (skärmen med raden utfälld), så är fönstret högre än så är raden hopfälld.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+elVrid.addEventListener('click', () => {
+  if (!document.documentElement.classList.contains('rulla')) return;
+  if (tillstand === 'spel' && window.innerHeight - elVrid.offsetHeight < 8) return;
+  location.reload();
+});
 // Bakgrunden till ROTERA TELEFONEN: en stor mörklila yta med en kort uttoning i raka ränder till sidans ljusrosa
 // både uppåt och nedåt (ägaren), så att det inte blir någon kant mot Safaris fält. Första färgen = bakgrunden i stil.css.
 const VRIDFARGER = ['#f3e2ed', '#ebd1ee', '#e3bfee', '#d6a5ec', '#c98bea', '#b26dd7', '#9a4fc4', '#8532aa', '#70148f', '#570a70', '#3e0051'];

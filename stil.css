@@ -39,19 +39,13 @@ canvas {
 #vridtext { width: min(70vw, 340px); height: auto; margin-top: 4px; }
 #vridtips { width: min(62vw, 300px); height: auto; margin-top: 10px; }
 #vridtips[hidden] { display: none; }
-/* Stående i webbläsaren: en helt vanlig sida utan något låst lager, precis så hög som skärmen med Safaris menyrad framme.
-   Sidan går inte att rulla, så Safari har ingen anledning att fälla ihop raden. Klassen sätts redan i index.html.
-   Spelet är borta så länge, och ROTERA TELEFONEN ligger i sidan. */
+/* Stående i webbläsaren: en helt vanlig sida som går att rulla, utan något låst lager ovanpå, så att Safaris menyrad
+   fungerar som på andra sidor. Spelet är borta så länge, och ROTERA TELEFONEN ligger i sidan. */
 html.rulla, html.rulla body { position: static; width: auto; height: auto; overflow: visible; touch-action: manipulation; overscroll-behavior: auto; }
+html.rulla body { padding-bottom: 40vh; }
 html.rulla #yta { display: none; }
 html.rulla #vrid { position: relative; inset: auto; z-index: 0; box-sizing: border-box; height: 100vh; height: 100svh; }
 html.rulla #vrid canvas { touch-action: manipulation; }
-/* Felsökning av menyraden (?prov=2): helt utan färg och rörelse */
-html.enkel.rulla, html.enkel.rulla #vrid { background: #fff; }
-html.enkel.rulla #vridbakgrund { display: none; }
-html.enkel.rulla #vrid canvas { filter: brightness(0); }
-html.enkel.rulla .telefon { border-color: #000; animation: none; }
-#matt { font: 14px/1.4 system-ui, sans-serif; text-align: center; margin: 8px 0 0; }
 .telefon { width: 44px; height: 78px; border: 4px solid #fff; border-radius: 8px; animation: vrid 2.4s ease-in-out infinite; }
 @keyframes vrid { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .telefon { animation: none; transform: rotate(-90deg); } }
