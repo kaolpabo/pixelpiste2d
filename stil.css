@@ -39,11 +39,13 @@ canvas {
 #vridtext { width: min(70vw, 340px); height: auto; margin-top: 4px; }
 #vridtips { width: min(62vw, 300px); height: auto; margin-top: 10px; }
 #vridtips[hidden] { display: none; }
-/* Stående i webbläsaren: sidan är lite högre än skärmen och går att dra i, så att Safaris menyrad kommer fram */
-html.rulla, html.rulla body { position: static; width: auto; height: auto; overflow: visible; touch-action: pan-y; overscroll-behavior: auto; }
-html.rulla body { height: calc(100vh + 160px); height: calc(100lvh + 160px); }
-html.rulla #yta { position: fixed; visibility: hidden; }
-html.rulla #vrid, html.rulla #vrid canvas { touch-action: pan-y; }
+/* Stående i webbläsaren: en helt vanlig sida som går att rulla, utan något låst lager ovanpå, så att Safaris menyrad
+   fungerar som på andra sidor. Spelet är borta så länge, och ROTERA TELEFONEN ligger i sidan. */
+html.rulla, html.rulla body { position: static; width: auto; height: auto; overflow: visible; touch-action: manipulation; overscroll-behavior: auto; }
+html.rulla body { padding-bottom: 40vh; }
+html.rulla #yta { display: none; }
+html.rulla #vrid { position: relative; inset: auto; z-index: 0; box-sizing: border-box; height: 100vh; height: 100svh; }
+html.rulla #vrid canvas { touch-action: manipulation; }
 .telefon { width: 44px; height: 78px; border: 4px solid #fff; border-radius: 8px; animation: vrid 2.4s ease-in-out infinite; }
 @keyframes vrid { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .telefon { animation: none; transform: rotate(-90deg); } }

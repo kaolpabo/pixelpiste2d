@@ -24,6 +24,8 @@ const W = BRED * LCELL, H = HOJD * LCELL;
 const KANT = { v: 0, h: 0, o: 0, n: 0 };
 
 const params = new URLSearchParams(location.search);
+// Alla dukar ritar i sRGB, bildernas färgrymd, så att färgerna inte sträcks ut på iPhones breda skärm (ägaren)
+const SRGB = { colorSpace: 'srgb' };
 
 // Kläder som låses upp av hur långt man kommer i backen (ägaren 2026-12-22).
 // poang: så många poäng i ett och samma åk (flingor: N i stället för poang går också, räknat
@@ -580,7 +582,7 @@ function hinderbild(o) {
 function dronarLagen(bild, ty) {
   return [0, 1, 2, 3].map(n => {
     const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
-    const g = c.getContext('2d'); g.drawImage(bild, 0, 0);
+    const g = c.getContext('2d', SRGB); g.drawImage(bild, 0, 0);
     if (n % 2) {
       const d = pixlar(bild), i = (ty.propeller.horn[0][1] * bild.width + ty.propeller.horn[0][0]) * 4;
       g.fillStyle = hex(d, i);
@@ -593,8 +595,10 @@ function dronarLagen(bild, ty) {
 
 // Marken: höjd på backen (skärmpixlar nerifrån toppen)
 // Räknas från scenens storlek: backen börjar 61 % ner och lutar lika mycket på båda.
-const Y_MJUK0 = Math.round(H * 0.611), Y_MJUK1 = Y_MJUK0 + Math.round(W * 93 / 768);
-const Y_PLAN = Math.round(H * 0.758), Y_TRAPPA0 = Y_MJUK0;
+// På telefonen ligger backen, och bakgrunden med den, SANKT bildpixlar längre ner: gubben hoppade nästan upp i taket (ägaren)
+const SANKT = DATOR ? 0 : 3;
+const Y_MJUK0 = Math.round(H * 0.611) + SANKT * LCELL, Y_MJUK1 = Y_MJUK0 + Math.round(W * 93 / 768);
+const Y_PLAN = Math.round(H * 0.758) + SANKT * LCELL, Y_TRAPPA0 = Y_MJUK0;
 function markY(px) {
   px = Math.max(-KANT.v * LCELL, Math.min(W + KANT.h * LCELL, px));
   if (BACKE === 'plan') return Y_PLAN;
@@ -702,10 +706,11 @@ const RUTA = POANGSTIL === 'ruta'
 // ---------- Canvas ----------
 const cv = document.getElementById('spel');
 const yta = document.getElementById('yta');
-const x = cv.getContext('2d');
+const x = cv.getContext('2d', SRGB);
 let dpr = 1, cellDev = LCELL;         // cellDev = riktiga skärmpixlar per bildpixel (heltal)
 let kallbilder = null;                // originalbilderna, för att kunna förstora om vid ny storlek
 function anpassa() {
+  if (!yta.clientWidth) return;        // spelet är undangömt (stående i webbläsaren), mäts när det visas igen
   dpr = window.devicePixelRatio || 1;
   const cssB = yta.clientWidth, cssH = yta.clientHeight;
   // Största heltalsstorlek per bildpixel som ryms både på bredden och höjden
@@ -792,7 +797,7 @@ function ritaForhand() {
   const skala = Math.max(2, Math.round(4 * dpr));
   elForhand.width = kropp.width * skala; elForhand.height = kropp.height * skala;
   elForhand.style.width = (elForhand.width / dpr) + 'px'; elForhand.style.height = (elForhand.height / dpr) + 'px';
-  const g = elForhand.getContext('2d'); g.imageSmoothingEnabled = false;
+  const g = elForhand.getContext('2d', SRGB); g.imageSmoothingEnabled = false;
   g.drawImage(figurBild('stand').c, 0, 0, elForhand.width, elForhand.height);
 }
 // Förhandsbilden glittrar också: ritas om när glittret byter läge och menyn syns
@@ -867,12 +872,12 @@ function ritaBildknapp(knapp, k) {
   const c = knapp.querySelector('canvas');
   c.width = i.width * s; c.height = i.height * s;
   c.style.width = (c.width / dpr) + 'px'; c.style.height = (c.height / dpr) + 'px';
-  const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const g = c.getContext('2d', SRGB); g.imageSmoothingEnabled = false;
   g.drawImage(i, 0, 0, c.width, c.height);
 }
 // Knapp i samma stil som KLAR (ritaFsKnapp): mörk ram, lila fyllning och ägarens typsnitt
 function ritaRutknapp(knapp, k) {
-  const s = cellDev, c = knapp.querySelector('canvas'), g = c.getContext('2d');
+  const s = cellDev, c = knapp.querySelector('canvas'), g = c.getContext('2d', SRGB);
   c.width = k.w * s; c.height = k.h * s;
   c.style.width = (c.width / dpr) + 'px'; c.style.height = (c.height / dpr) + 'px';
   g.fillStyle = FS.mork; g.fillRect(0, 0, c.width, c.height);
@@ -891,7 +896,7 @@ function ritaMusikknapp() {
   const k = KNAPPAR.musik;
   // farg(kolumn, rad) ger pixelns färg
   const rita_ = (knapp, { w, h }, ram, fyllning, monster, farg) => {
-    const s = cellDev, c = knapp.querySelector('canvas'), g = c.getContext('2d');
+    const s = cellDev, c = knapp.querySelector('canvas'), g = c.getContext('2d', SRGB);
     c.width = w * s; c.height = h * s;
     c.style.width = (c.width / dpr) + 'px'; c.style.height = (c.height / dpr) + 'px';
     g.fillStyle = ram; g.fillRect(0, 0, c.width, c.height);
@@ -934,7 +939,7 @@ function ritaPixelknapp(knapp, k) {
   const c = knapp.querySelector('canvas');
   c.width = w * s; c.height = h * s;
   c.style.width = (c.width / dpr) + 'px'; c.style.height = (c.height / dpr) + 'px';
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', SRGB);
   if (k.ram) {
     // ..####..   rundade hörn som i ägarens skiss
     // .##..##.
@@ -1128,7 +1133,7 @@ function figurSiluett() {
   const s = figur.stand;
   if (!s.siluett) {
     const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
-    const g = c.getContext('2d'); g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = FS.mork; g.fillRect(0, 0, c.width, c.height);
+    const g = c.getContext('2d', SRGB); g.drawImage(s.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = FS.mork; g.fillRect(0, 0, c.width, c.height);
     s.siluett = c;
   }
   return s.siluett;
@@ -1356,7 +1361,7 @@ function forstora(lager) {
   const b = lager[0];
   const c = document.createElement('canvas');
   c.width = b.width * cellDev; c.height = b.height * cellDev;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', SRGB);
   g.imageSmoothingEnabled = false;
   lager.forEach(i => g.drawImage(i, 0, 0, c.width, c.height));
   return { c, w: b.width * LCELL, h: b.height * LCELL };
@@ -1367,7 +1372,7 @@ function konturAv(liten) {
   const w = liten.width, h = liten.height, d = pixlar(liten);
   const fylld = (px, py) => px >= 0 && py >= 0 && px < w && py < h && d[(py * w + px) * 4 + 3] >= 128;
   const c = document.createElement('canvas'); c.width = w + 2; c.height = h + 2;
-  const g = c.getContext('2d'); g.fillStyle = FLINGA.kontur.farg;
+  const g = c.getContext('2d', SRGB); g.fillStyle = FLINGA.kontur.farg;
   for (let py = -1; py <= h; py++) for (let px = -1; px <= w; px++) {
     if (!fylld(px, py) && (fylld(px - 1, py) || fylld(px + 1, py) || fylld(px, py - 1) || fylld(px, py + 1))) g.fillRect(px + 1, py + 1, 1, 1);
   }
@@ -1383,7 +1388,7 @@ const LOGGA_GLITTER = { extra: 14, takt: [1.8, 3.2], tand: 0.35, rosa: '#ff00dd'
 let loggaGlitter = [];                             // { x, y, ljus, takt, fas }
 function byggLogga(img) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const g = c.getContext('2d', SRGB); g.drawImage(img, 0, 0);
   const d = pixlar(img), G = LOGGA_GLITTER, hex = (px, py) => {
     const i = (py * img.width + px) * 4;
     if (px < 0 || py < 0 || px >= img.width || py >= img.height || !d[i + 3]) return '';
@@ -1484,7 +1489,7 @@ function scale2x(src, w, h) {
 }
 function byggVolt(liten) {
   const w = liten.width, h = liten.height;
-  const d = liten.getContext('2d').getImageData(0, 0, w, h);
+  const d = liten.getContext('2d', SRGB).getImageData(0, 0, w, h);
   const src = new Uint32Array(d.data.buffer.slice(0));
   for (let i = 0; i < src.length; i++) if ((src[i] >>> 24) < 128) src[i] = 0;   // halvgenomskinligt = tomt
   // figurens mitt, avrundad till ett hörn i rutnätet så att 90° blir exakt
@@ -1500,7 +1505,7 @@ function byggVolt(liten) {
       const vinkel = riktning * s / VOLT_STEG * Math.PI * 2, cos = Math.cos(vinkel), sin = Math.sin(vinkel);
       const rak = s * 4 % VOLT_STEG === 0;          // 0°, 90°, 180°, 270°
       const c = document.createElement('canvas'); c.width = n; c.height = n;
-      const g = c.getContext('2d'), ut = g.createImageData(n, n), u32 = new Uint32Array(ut.data.buffer);
+      const g = c.getContext('2d', SRGB), ut = g.createImageData(n, n), u32 = new Uint32Array(ut.data.buffer);
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         // punkt i den vridna bilden -> punkt i originalet (vrid tillbaka runt mitten)
         const dx = i + 0.5 - n / 2, dy = j + 0.5 - n / 2;
@@ -1521,7 +1526,7 @@ function byggVolt(liten) {
 // nästan osynliga (alfa 1–15) suddar ut det som ligger under.
 function komponera(lager) {
   const liten = document.createElement('canvas'); liten.width = lager[0].width; liten.height = lager[0].height;
-  const lg = liten.getContext('2d', { willReadFrequently: true }); lg.drawImage(lager[0], 0, 0);
+  const lg = liten.getContext('2d', { ...SRGB, willReadFrequently: true }); lg.drawImage(lager[0], 0, 0);
   if (lager.length > 1) {
     const ut = lg.getImageData(0, 0, liten.width, liten.height), u = ut.data;
     lager.slice(1).forEach(l => {
@@ -1547,7 +1552,7 @@ const ANIM = {
 };
 function blinkaKropp(kropp, egna) {
   const c = document.createElement('canvas'); c.width = kropp.width; c.height = kropp.height;
-  const g = c.getContext('2d'); g.drawImage(kropp, 0, 0);
+  const g = c.getContext('2d', SRGB); g.drawImage(kropp, 0, 0);
   if (egna) { g.fillStyle = egna.farg; egna.punkter.forEach(([px, py]) => g.fillRect(px, py, 1, 1)); return c; }
   const d = g.getImageData(0, 0, c.width, c.height), u = d.data, w = c.width;
   const at = (px, py) => (py * w + px) * 4;
@@ -1596,7 +1601,7 @@ function fargaKropp(f, kropp, p) {
   // #00322d är en ensam mörk pixel på M:s byxor i stand
   const morka = [egen('byxor').mork, egen('byxor').morkStand, egen('byxor').morkStand && '#00322d'];
   const c = document.createElement('canvas'); c.width = kropp.width; c.height = kropp.height;
-  const g = c.getContext('2d'); g.drawImage(kropp, 0, 0);
+  const g = c.getContext('2d', SRGB); g.drawImage(kropp, 0, 0);
   const bild = g.getImageData(0, 0, c.width, c.height), u = bild.data;
   const disco = nytt('byxor') && nytt('byxor').glitter ? g.createImageData(c.width, c.height) : null;
   for (let i = KLADRADER.fran * c.width * 4; i < u.length; i += 4) {
@@ -1615,7 +1620,7 @@ function fargaKropp(f, kropp, p) {
   g.putImageData(bild, 0, 0);
   if (disco) {                                       // bara byxornas pixlar, till byggGlitter
     const d = document.createElement('canvas'); d.width = c.width; d.height = c.height;
-    d.getContext('2d').putImageData(disco, 0, 0);
+    d.getContext('2d', SRGB).putImageData(disco, 0, 0);
     c.glitter = { bild: d, andel: nytt('byxor').glitter };
   }
   return c;
@@ -1659,7 +1664,7 @@ function byggIkoner(f, fb, kropp) {
   const kd = pixlar(kropp), w = kropp.width, h = kropp.height;
   const ikon = (ut) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), bild = g.createImageData(w, h); bild.data.set(ut); g.putImageData(bild, 0, 0);
+    const g = c.getContext('2d', SRGB), bild = g.createImageData(w, h); bild.data.set(ut); g.putImageData(bild, 0, 0);
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let i = 3; i < ut.length; i += 4) if (ut[i]) { const px = (i >> 2) % w, py = Math.floor((i >> 2) / w); x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
     return Object.assign(forstora([c]), { ram: x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1] });
@@ -1697,7 +1702,7 @@ function byggIkoner(f, fb, kropp) {
 // Slumpen har ett fast frö, så att glittret ser likadant ut efter en ny storlek.
 function byggGlitter(liten, glittrar, fro) {
   const w = liten.width, h = liten.height;
-  const bas = liten.getContext('2d').getImageData(0, 0, w, h).data;
+  const bas = liten.getContext('2d', SRGB).getImageData(0, 0, w, h).data;
   let s = fro * 9973;
   const slump = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const rgb = k => [1, 3, 5].map(j => parseInt(k.slice(j, j + 2), 16));
@@ -1718,7 +1723,7 @@ function byggGlitter(liten, glittrar, fro) {
   const bilder = [];
   for (let b = 0; b < N; b++) {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'), ut = g.createImageData(w, h); ut.data.set(bas);
+    const g = c.getContext('2d', SRGB), ut = g.createImageData(w, h); ut.data.set(bas);
     plan.forEach(({ i, k, ljus, nar, med }) => {
       let ny = null;
       if (k === '#ffffff') { if (b === nar) ny = ljus; }                 // ägarens prick slocknar kort
@@ -1741,14 +1746,14 @@ function figurBild(p) {
 // Läs pixlarna i en bild (bilderna kommer från samma webbplats, så det är tillåtet)
 function pixlar(bild) {
   const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
-  const g = c.getContext('2d'); g.drawImage(bild, 0, 0);
+  const g = c.getContext('2d', SRGB); g.drawImage(bild, 0, 0);
   return g.getImageData(0, 0, c.width, c.height).data;
 }
 const hex = (d, i) => '#' + [d[i], d[i + 1], d[i + 2]].map(v => v.toString(16).padStart(2, '0')).join('');
 // Bergen upprepas med varannan kopia spegelvänd: då möts kanterna alltid utan skarv.
 function spegelrad(bild) {
   const c = document.createElement('canvas'); c.width = bild.width * 2; c.height = bild.height;
-  const g = c.getContext('2d'); g.drawImage(bild, 0, 0);
+  const g = c.getContext('2d', SRGB); g.drawImage(bild, 0, 0);
   g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(bild, 0, 0);
   return c;
 }
@@ -1787,7 +1792,7 @@ function lasEnBakgrund(bild) {
   // Bergslagren: varje berg fylls ända ner, så att marken kan ritas ovanpå med kod
   const lager = (farg, topp) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const g = c.getContext('2d'); g.fillStyle = farg;
+    const g = c.getContext('2d', SRGB); g.fillStyle = farg;
     topp.forEach((ty, px) => g.fillRect(px, ty, 1, h - ty));
     return c;
   };
@@ -1968,7 +1973,7 @@ function ritaFlamma(pose, px, botten) {
   const id = n + '/' + cellDev;
   if (!flamBilder[id]) {
     const c = document.createElement('canvas'); c.width = M[0].length; c.height = M.length;
-    const g = c.getContext('2d');
+    const g = c.getContext('2d', SRGB);
     M.forEach((rad, ry) => [...rad].forEach((t, k) => {
       if (F.farger[t] && (lugnt || k >= F.kropp)) { g.fillStyle = F.farger[t]; g.fillRect(k, ry, 1, 1); }
     }));
@@ -3036,11 +3041,11 @@ function visaVrid() {
   const dold = ligger() || (DATOR && !vill && tillstand !== 'spel');
   if (elVrid.hidden !== dold) {
     elVrid.hidden = dold;
-    // Stående i webbläsaren går sidan att dra i, så att Safaris menyrad kommer fram (ägaren). Den börjar lite nerrullad,
-    // för raden visas när man drar nedåt. Liggande är sidan låst igen.
+    // Stående i webbläsaren är det en vanlig sida som rullar, så att Safaris menyrad går att nå (ägaren).
+    // Liggande är sidan låst igen.
     const rulla = !dold && !DATOR && !FRAN_HEMSKARMEN;
     document.documentElement.classList.toggle('rulla', rulla);
-    window.scrollTo(0, rulla ? 60 : 0);
+    window.scrollTo(0, 0);
     if (dold) { anpassa(); ritaKnappar(); }
     document.querySelector('meta[name="theme-color"]').content = dold ? '#1c2876' : VRIDFARGER[0];   // Safaris fält i sidans rosa
   }
@@ -3054,7 +3059,7 @@ let vridMatt = '';
 function ritaVridbakgrund() {
   const c = document.getElementById('vridbakgrund'), bredd = elVrid.clientWidth, hojd = elVrid.clientHeight, matt = bredd + 'x' + hojd;
   if (matt === vridMatt || !bredd) return; vridMatt = matt;
-  const n = VRIDFARGER.length - 1, rand = Math.max(4, Math.round(hojd * VRIDTON / n)), g = c.getContext('2d');   // alla ränder är lika höga
+  const n = VRIDFARGER.length - 1, rand = Math.max(4, Math.round(hojd * VRIDTON / n)), g = c.getContext('2d', SRGB);   // alla ränder är lika höga
   c.width = 1; c.height = hojd; c.style.width = bredd + 'px'; c.style.height = hojd + 'px';
   VRIDFARGER.forEach((f, i) => { g.fillStyle = f; g.fillRect(0, i * rand, 1, hojd - 2 * i * rand); });
 }
@@ -3065,7 +3070,7 @@ function ritaVridtext() {
   if (hemtips) ritaVridrader('vridtips', ['SPARA PÅ HEMSKÄRMEN', 'FÖR FULLSKÄRM'], '#e3bfee');
 }
 function ritaVridrader(id, rader, farg) {
-  const over = 3, c = document.getElementById(id), g = c.getContext('2d'), bredd = Math.max(...rader.map(textBredd));
+  const over = 3, c = document.getElementById(id), g = c.getContext('2d', SRGB), bredd = Math.max(...rader.map(textBredd));
   c.width = bredd; c.height = over + 5 + 10 * (rader.length - 1); g.fillStyle = farg;
   rader.forEach((s, i) => {
     let px = Math.floor((bredd - textBredd(s)) / 2);
