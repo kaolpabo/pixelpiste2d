@@ -3040,7 +3040,32 @@ document.addEventListener('visibilitychange', () => { last = 0; });
 
 // Visa "vrid telefonen" när spelaren vill åka eller åker, men telefonen står
 // På telefon och surfplatta visas den alltid i stående läge (ägaren 2026-12-23). Åket pausas så länge.
-function visaVrid() { elVrid.hidden = ligger() || (DATOR && !vill && tillstand !== 'spel'); }
+function visaVrid() {
+  const dold = ligger() || (DATOR && !vill && tillstand !== 'spel');
+  if (elVrid.hidden !== dold) {
+    elVrid.hidden = dold;
+    document.querySelector('meta[name="theme-color"]').content = dold ? '#1c2876' : VRIDFARGER[0];   // Safaris fält i sidans rosa
+  }
+  if (!dold) ritaVridbakgrund();
+}
+// Bakgrunden till ROTERA TELEFONEN: mörklila i mitten som tonar ut i rutiga pixlar till sidans ljusrosa både uppåt
+// och nedåt (ägaren), så att det inte blir någon kant mot Safaris fält. Första färgen = bakgrunden i stil.css.
+const VRIDFARGER = ['#f3e2ed', '#e3bfee', '#c98bea', '#9a4fc4', '#70148f', '#3e0051'];
+const VRIDPIXEL = 5, VRIDMITT = 0.32;  // skärmpunkter per pixel, andel av höjden som är helt mörklila
+const RUTNAT = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+let vridMatt = '';
+function ritaVridbakgrund() {
+  const c = document.getElementById('vridbakgrund'), bredd = elVrid.clientWidth, hojd = elVrid.clientHeight, matt = bredd + 'x' + hojd;
+  if (matt === vridMatt || !bredd) return; vridMatt = matt;
+  const w = Math.ceil(bredd / VRIDPIXEL), h = Math.ceil(hojd / VRIDPIXEL), g = c.getContext('2d'), steg = VRIDFARGER.length - 1, ton = h * (1 - VRIDMITT) / 2;
+  c.width = w; c.height = h; c.style.width = w * VRIDPIXEL + 'px'; c.style.height = h * VRIDPIXEL + 'px';
+  for (let ry = 0; ry < h; ry++) {
+    const v = Math.min(1, Math.max(0, (Math.min(ry, h - 1 - ry) - 2) / (ton - 2))) * steg;   // de två yttersta raderna är helt rosa
+    for (let rx = 0; rx < w; rx++) {
+      g.fillStyle = VRIDFARGER[Math.min(steg, Math.floor(v + (RUTNAT[ry % 4][rx % 4] + 0.5) / 16))]; g.fillRect(rx, ry, 1, 1);
+    }
+  }
+}
 // ROTERA TELEFONEN i ägarens pixelbokstäver, två rader. Storleken sätts i stil.css.
 function ritaVridtext() {
   const rader = ['ROTERA', 'TELEFONEN'], c = document.getElementById('vridtext'), g = c.getContext('2d'), bredd = Math.max(...rader.map(textBredd));

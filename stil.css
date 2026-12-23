@@ -32,10 +32,11 @@ canvas {
 #vrid {
   position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 12px;
-  background: #3e0051; color: #fff; padding: 24px;
+  background: #f3e2ed; color: #fff; padding: 24px;   /* samma rosa som sidan: övertoningen ritas i spel.js */
 }
 #vrid[hidden] { display: none; }
-#vrid canvas { width: min(70vw, 340px); height: auto; margin-top: 12px; }
+#vridbakgrund { position: absolute; left: 0; top: 0; z-index: -1; }
+#vridtext { width: min(70vw, 340px); height: auto; margin-top: 12px; }
 .telefon { width: 44px; height: 78px; border: 4px solid #fff; border-radius: 8px; animation: vrid 2.4s ease-in-out infinite; }
 @keyframes vrid { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .telefon { animation: none; transform: rotate(-90deg); } }
