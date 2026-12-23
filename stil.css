@@ -124,3 +124,6 @@ html.rulla #vrid canvas { touch-action: manipulation; }
 
 /* Lugnare färger på iPhone och iPad (FARG i spel.js) */
 html.dampad #yta canvas { filter: var(--fargfilter); }
+
+/* Ingen markering runt knapparna när man trycker eller klickar, bara med tangentbord (klassen sätts i spel.js) */
+html:not(.tangent) .fsknapp:focus-visible, html:not(.tangent) .pixelknapp:focus-visible { outline: none; box-shadow: none; }

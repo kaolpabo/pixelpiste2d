@@ -99,7 +99,7 @@ const HOPPREPLIK = { chans: 0.04, vila: 20, ibland: 0.4, nar: 0.4, startTid: 2.4
 // Easter egg (ägarens texter): trycker man på gubben på figurskärmen säger den något i en
 // pratbubbla över egenskaperna. Flera citat: slumpas, aldrig samma två gånger i rad.
 // tid: sekunder den syns, plus perTecken så att långa citat hinner läsas.
-const FIGURCITAT = { tid: 2.5, perTecken: 0.045, storlek: [1, 0.5], citat: {
+const FIGURCITAT = { tid: 2, perTecken: 0.036, storlek: [1, 0.5], citat: {
   ljus_rosa: ['Offpist är bara pist som inte har träffat mig än.', 'Det spelar ingen roll hur fort man åker. Alla får lika varm choklad.'],   // A-S
   brun_lila: ['Jag är sjuk på det sätt som kräver ett åk eller två.'],   // Pa
   blond_rosa: ['Varje fall är bara ett lyckat hopp utan landning.'],   // B
@@ -2200,6 +2200,9 @@ function slappVantan() {               // det blev inget svep nedåt: hoppa nu
 }
 // På iPhone kunde ett tryck på MENY eller musiken efter ett åk hamna på bilden bakom och starta ett nytt åk (ägaren).
 // Därför avgör fingrets plats, med marginal, om det är en knapp som trycks, och då startar banan aldrig.
+// Markeringen runt en knapp syns bara när man styr med tangenterna, inte efter ett tryck eller klick (ägaren), se stil.css
+document.addEventListener('keydown', () => document.documentElement.classList.add('tangent'), true);
+document.addEventListener('pointerdown', () => document.documentElement.classList.remove('tangent'), true);
 const KNAPPMARGINAL = 12;              // skärmpunkter runt knappen (som redan har 10 i luft)
 let knapptryck = null, knappKlickad = null;   // { id, knapp } medan fingret ligger på knappen, { knapp, tid } efteråt
 function knappVid(e, m = KNAPPMARGINAL) {
