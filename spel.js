@@ -356,7 +356,7 @@ function lasSparat() {
     upplasta: LASTA.map(l => l.id).filter(id => Array.isArray(s.upplasta) && s.upplasta.includes(id)),
     hemtips: s.hemtips === true,       // texten om hemskärmen har visats
     musik: s.musik !== false,          // musiken är på tills man stänger av den med notknappen
-    duckat: s.duckat === true,         // har klarat ett hinder genom att ducka (tipset behövs inte mer)
+    duckat: s.duckat === true,         // ducktipset har visats (visas bara en gång)
     val: s.val && typeof s.val === 'object' && !Array.isArray(s.val) ? s.val : {},
   };
 }
@@ -2185,7 +2185,37 @@ function slappVantan() {               // det blev inget svep nedåt: hoppa nu
   if (!svep || !svep.vantar) return;
   clearTimeout(svep.vantar); svep.vantar = 0; tryck();
 }
+// På iPhone kunde ett tryck på MENY eller musiken efter ett åk hamna på bilden bakom och starta ett nytt åk (ägaren).
+// Därför avgör fingrets plats, med marginal, om det är en knapp som trycks, och då startar banan aldrig.
+const KNAPPMARGINAL = 12;              // skärmpunkter runt knappen (som redan har 10 i luft)
+let knapptryck = null, knappKlickad = null;   // { id, knapp } medan fingret ligger på knappen, { knapp, tid } efteråt
+function knappVid(e, m = KNAPPMARGINAL) {
+  let bast = null, minst = Infinity;
+  [elMenyknapp, elMusikknapp, elLatknapp].forEach(k => {
+    if (k.hidden) return;
+    const r = k.getBoundingClientRect(), dx = Math.max(r.left - e.clientX, e.clientX - r.right, 0), dy = Math.max(r.top - e.clientY, e.clientY - r.bottom, 0);
+    const langt = Math.max(dx, dy) * 1000 + Math.abs(e.clientX - (r.left + r.right) / 2);   // överlappar två knappar: den vars mitt är närmast
+    if (dx <= m && dy <= m && langt < minst) { minst = langt; bast = k; }
+  });
+  return bast;
+}
+// Kommer webbläsarens eget klick också fram till knappen ska det inte räknas en gång till
+document.addEventListener('click', e => {
+  if (!e.isTrusted || !knappKlickad || performance.now() - knappKlickad.tid > 700) return;
+  if (e.target instanceof Element && e.target.closest('.pixelknapp, .fsknapp')) { e.stopImmediatePropagation(); e.preventDefault(); }
+  knappKlickad = null;
+}, true);
+document.addEventListener('pointerup', e => {
+  if (!knapptryck || e.pointerId !== knapptryck.id) return;
+  const k = knapptryck.knapp; knapptryck = null;
+  if (knappVid(e, 30) !== k) return;   // fingret drogs bort från knappen: ångrat
+  knappKlickad = { tid: performance.now() };
+  k.click();
+});
+document.addEventListener('pointercancel', e => { if (knapptryck && e.pointerId === knapptryck.id) knapptryck = null; });
 document.addEventListener('pointerdown', e => {
+  const knapp = e.pointerType !== 'mouse' && tillstand !== 'spel' && !(e.target instanceof Element && e.target.closest('#figurknappar button')) && knappVid(e);
+  if (knapp) { knapptryck = { id: e.pointerId, knapp }; return; }
   if (iMenyn(e)) return;
   slappVantan();                       // ett finger till: det förra trycket gäller direkt
   svep = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, tid: performance.now(), klar: false, vantar: 0 };
@@ -2638,8 +2668,6 @@ function uppdatera(dt) {
       else slut();
     }
   });
-  // hindret passerat duckande: spelaren kan ducka och behöver inte tipset mer
-  if (!spar.duckat && tillstand === 'spel' && hinder.some(o => o.typ.ducka && o.x + o.bild.w < XC - 30 && !o.traffad)) { spar.duckat = true; spara(); }
   if (tillstand === 'spel') visaPoang();
   if (!FART_TEST) visaUpplast(kollaUpplasning(poang));
 }
@@ -2689,10 +2717,11 @@ function ritaHemtips() {
   const prick = Math.max(1, Math.round(cellDev * HEMTIPS.storlek));
   HEMTIPS.rader.forEach((s, i) => skrivLiten(s, HEMTIPS.x, (DATOR ? HOJD - 14 : HEMTIPS.y) + i * 8 * prick / cellDev, FS.mork, prick));
 }
-// Första gångerna ett hinder att ducka för kommer: tala om hur man gör, tills man har klarat ett
+// Allra första gången ett hinder att ducka för kommer: tala om hur man gör. Visas bara en gång, sedan aldrig mer (ägaren)
 const DUCKTIPS = DATOR ? 'PIL NER FÖR ATT DUCKA' : 'SVEP NER FÖR ATT DUCKA';
 function visaDucktips() {
   if (spar.duckat || upplast.some(u => u.text === DUCKTIPS)) return;
+  spar.duckat = true; spara();
   upplast.unshift({ text: DUCKTIPS, kvar: 4, liv: true });
   elInfo.textContent = DATOR ? 'Tryck pil ner för att ducka.' : 'Svep nedåt för att ducka.';
 }
