@@ -2348,10 +2348,10 @@ const LJUD = {
     seger: { filer: ['fx_seger_a.wav'], volym: 0.6 },       // nytt rekord
   },
   musik: {
-    alla: ['vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3',
-      'chip_funk_loop_x2.mp3', 'chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav'],
-    tycho: ['tycho_mellanspel_demo.mp3', 'vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3',
-      'chip_funk_loop_x2.mp3', 'chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav'],
+    alla: ['chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav',
+      'vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'chip_funk_loop_x2.mp3'],
+    tycho: ['tycho_mellanspel_demo.mp3', 'chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav',
+      'vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'chip_funk_loop_x2.mp3'],
   },
   musikvolym: 0.35, tona: 0.5,         // tona: sekunder när musiken byts eller stängs av
   // Starkare filer dämpas så att alla låtar låter ungefär lika högt (gånger musikvolym, 1 om låten inte står här)
@@ -2361,7 +2361,6 @@ const LJUD = {
   mjuk: {
     'vivaldi_skid.mp3': { fil: 'bakgrund_vivaldi2.mp3', fran: 15.5, till: 31.5, volym: 0.35 },
     'drom_mellanspel_demo.mp3': { fil: 'drom_mellanspel_demo.mp3', fran: 71.111, till: 106.667, volym: 0.12 },
-    'snowboard_demo.mp3': { fil: 'snowboard_mellanspel_mjuk.wav', fran: 0, till: 12, volym: 0.35 },
     'tycho_mellanspel_demo.mp3': { fil: 'tycho_mellanspel_demo.mp3', fran: 34.286, till: 51.429, volym: 0.12 },
     // chip-låtarna (ägaren 2026-12-24): paus-filerna är de mjuka versionerna. Funken har ingen: första varvet, svagt.
     'chip_funk_loop_x2.mp3': { fil: 'chip_funk_loop_x2.mp3', fran: 0, till: 35.556, volym: 0.15 },
