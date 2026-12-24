@@ -2348,10 +2348,14 @@ const LJUD = {
     seger: { filer: ['fx_seger_a.wav'], volym: 0.6 },       // nytt rekord
   },
   musik: {
-    alla: ['vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3'],
-    tycho: ['tycho_mellanspel_demo.mp3', 'vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3'],
+    alla: ['vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3',
+      'chip_funk_loop_x2.mp3', 'chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav'],
+    tycho: ['tycho_mellanspel_demo.mp3', 'vivaldi_skid.mp3', 'drom_mellanspel_demo.mp3', 'snowboard_demo.mp3',
+      'chip_funk_loop_x2.mp3', 'chip_breakdance_spel_lugn.wav', 'chip_dark_synthwave_arp.wav'],
   },
   musikvolym: 0.35, tona: 0.5,         // tona: sekunder när musiken byts eller stängs av
+  // Starkare filer dämpas så att alla låtar låter ungefär lika högt (gånger musikvolym, 1 om låten inte står här)
+  styrka: { 'chip_breakdance_spel_lugn.wav': 0.8, 'chip_dark_synthwave_arp.wav': 0.55 },
   // Mjuk version av varje låt: avsnittet fran-till (sekunder) går runt. Dröm och Tycho är lugna avsnitt ur
   // själva låten, med samma styrka som i ägarens förslag (bakgrund_drom, bakgrund_tycho).
   mjuk: {
@@ -2359,6 +2363,10 @@ const LJUD = {
     'drom_mellanspel_demo.mp3': { fil: 'drom_mellanspel_demo.mp3', fran: 71.111, till: 106.667, volym: 0.12 },
     'snowboard_demo.mp3': { fil: 'snowboard_mellanspel_mjuk.wav', fran: 0, till: 12, volym: 0.35 },
     'tycho_mellanspel_demo.mp3': { fil: 'tycho_mellanspel_demo.mp3', fran: 34.286, till: 51.429, volym: 0.12 },
+    // chip-låtarna (ägaren 2026-12-24): paus-filerna är de mjuka versionerna. Funken har ingen: första varvet, svagt.
+    'chip_funk_loop_x2.mp3': { fil: 'chip_funk_loop_x2.mp3', fran: 0, till: 35.556, volym: 0.15 },
+    'chip_breakdance_spel_lugn.wav': { fil: 'chip_breakdance_paus.wav', fran: 0, till: 49.655, volym: 0.35 },
+    'chip_dark_synthwave_arp.wav': { fil: 'chip_dark_synthwave_paus.wav', fran: 0, till: 52.364, volym: 0.35 },
   },
   melodi: { efter: 0.38, paus: 0.6, in: 0.8 },   // sekunder: från smällen till melodin, från melodin till den mjuka musiken, och hur mjukt den tonas in
   angra: 0.15,                         // ett svep nedåt börjar som ett hopp: hoppljudet tystas om det är yngre än så (sekunder)
@@ -2472,7 +2480,7 @@ async function spelaMusik(plats = 0, tid = 0) {
     v.gain.value = 0; v.gain.setTargetAtTime(LJUD.mjuk[fil].volym, start, LJUD.melodi.in);
     kalla.loop = true; kalla.start(start);
   } else {
-    const s = skarv(b); v.gain.value = LJUD.musikvolym;
+    const s = skarv(b); v.gain.value = LJUD.musikvolym * (LJUD.styrka[fil] || 1);
     kalla.loop = true; kalla.loopStart = s.start; kalla.loopEnd = s.slut; kalla.start(0, Math.max(fran, s.start));
     hamtaMjuk(fil).catch(() => {});    // klar när man kraschar
   }
