@@ -67,8 +67,8 @@ const LASTA = [
   { id: 'militarbyxor', plagg: 'byxor', val: ['militar'], poang: 250 },
   { id: 'silverbyxor', plagg: 'byxor', val: ['disco_silver'], poang: 350 },
   { id: 'guldbyxor', plagg: 'byxor', val: ['disco_guld'], poang: 500 },
-  { id: 'caesar', figur: 'caesar', poang: DATOR ? 550 : 600 },
-  { id: 'tycho', figur: 'tycho', poang: DATOR ? 650 : 800 },
+  { id: 'caesar', figur: 'caesar', poang: DATOR ? 550 : 500 },
+  { id: 'tycho', figur: 'tycho', poang: 650 },
 ];
 // Citat som gubben säger i en pratbubbla efter kraschen (ägarens texter). Ett slumpas fram,
 // aldrig samma två gånger i rad. inte: figurer som aldrig säger citatet, bara: de enda som gör det. Skriv som vanligt;
@@ -516,7 +516,7 @@ const POANGTAKT = 5;
 const SVARIGHET = DATOR
   ? { hopptid: 0.7, start: 250, okning: 1.9, sedan: 0.55, max: 600, lucka: { start: [0.9, 0.4], max: [0.55, 0.28], slut: [0.42, 0.15] }, par: 0.55, paus: 0.12, flinga: 2.1,
       slut: { fran: 450, full: 650, fart: 780, sedan: 0.2, max: 860, par: 0.7, parlucka: [0.42, 0.1], paus: 0, hopphopp: 0.75, flinga: 1.8, marginal: 0.1 } }
-  : { hopptid: 0.82, start: 185, okning: 1.7, sedan: 0.6, max: 400, lucka: { start: [1.15, 0.7], max: [0.75, 0.45], slut: [0.55, 0.25] }, par: 0.4, paus: 0.25, flinga: 2.3,
+  : { hopptid: 0.72, start: 185, okning: 1.7, sedan: 0.6, max: 400, lucka: { start: [1.15, 0.7], max: [0.75, 0.45], slut: [0.55, 0.25] }, par: 0.4, paus: 0.25, flinga: 2.3,
       slut: { fran: 300, full: 500, fart: 430, sedan: 0, max: 430, par: 0.65, parlucka: [0.5, 0.1], paus: 0.05, hopphopp: 0.85, flinga: 2.0, marginal: 0.25 } };
 // Slutsteget (ägaren 2026-12-23: måste bli ännu svårare efter 600 poäng, på datorn redan från ca 500).
 // Från poängen fran till full glider allt mot sina slutvärden: farten (fart, därefter sedan per poäng upp
