@@ -514,9 +514,9 @@ const POANGTAKT = 5;
 // max är farten; lucka: se LUCKA; par och paus: se BANA; flinga: minsta luckan runt en snöflinga. Datorn höjd en gång till
 // samma dag (ägaren: svårare även före 600 poäng). Talen i texten ovan och nedanför är telefonens.
 const SVARIGHET = DATOR
-  ? { hopptid: 0.7, start: 250, okning: 1.9, sedan: 0.55, max: 600, lucka: { start: [0.9, 0.4], max: [0.55, 0.28], slut: [0.42, 0.15] }, par: 0.55, paus: 0.12, flinga: 2.1,
+  ? { hopptid: 0.7, efterhopp: 0.04, start: 250, okning: 1.9, sedan: 0.55, max: 600, lucka: { start: [0.9, 0.4], max: [0.55, 0.28], slut: [0.42, 0.15] }, par: 0.55, paus: 0.12, flinga: 2.1,
       slut: { fran: 450, full: 650, fart: 780, sedan: 0.2, max: 860, par: 0.7, parlucka: [0.42, 0.1], paus: 0, hopphopp: 0.75, flinga: 1.8, marginal: 0.1 } }
-  : { hopptid: 0.72, start: 185, okning: 1.7, sedan: 0.6, max: 400, lucka: { start: [1.15, 0.7], max: [0.75, 0.45], slut: [0.55, 0.25] }, par: 0.4, paus: 0.25, flinga: 2.3,
+  : { hopptid: 0.65, efterhopp: 0.25, start: 185, okning: 1.7, sedan: 0.6, max: 400, lucka: { start: [1.15, 0.7], max: [0.75, 0.45], slut: [0.55, 0.25] }, par: 0.4, paus: 0.25, flinga: 2.3,
       slut: { fran: 300, full: 500, fart: 430, sedan: 0, max: 430, par: 0.65, parlucka: [0.5, 0.1], paus: 0.05, hopphopp: 0.85, flinga: 2.0, marginal: 0.25 } };
 // Slutsteget (ägaren 2026-12-23: måste bli ännu svårare efter 600 poäng, på datorn redan från ca 500).
 // Från poängen fran till full glider allt mot sina slutvärden: farten (fart, därefter sedan per poäng upp
@@ -555,7 +555,8 @@ const LUCKA = SVARIGHET.lucka;   // [minst, extra slump] i sekunder
 // (lucka i sekunder [minst, extra], krymper med farten), så att man måste hoppa och dyka eller ducka
 // och hoppa direkt. Efter ett par kommer paus sekunder extra, så att man hinner andas.
 // hopphopp: minsta lucka mellan två hinder att hoppa över, så att man hinner landa och hoppa igen
-// även om man inte hoppade extra tidigt över det första. Aldrig kortare än ett helt hopp.
+// även om man inte hoppade extra tidigt över det första. Aldrig kortare än ett helt hopp plus SVARIGHET.efterhopp sekunder
+// på marken (ägaren 2026-12-24: man ska hinna hoppa igen utan att dra ner gubben, även i hög fart).
 // landa: efter ett hopphinder är luckan minst ett halvt hopp plus så här många sekunder, så att man hinner
 // landa och ducka även om man hoppade mitt över hindret, utan att störta ner (ägaren 2026-12-23).
 const BANA = { hopphopp: 0.9, landa: 0.18, duck: 0.5, hopp: 0.6, tva: 0.85, par: { fran: 30, chans: SVARIGHET.par, start: [0.8, 0.15], max: [0.6, 0.12], slut: SLUTSTEG.parlucka, paus: SVARIGHET.paus } };
@@ -2767,7 +2768,7 @@ function uppdatera(dt) {
     let g = foljd.par ? lucka(BANA.par) : lucka() + (efterPar ? motSlut(BANA.par.paus, SLUTSTEG.paus) : 0);
     if (flinga) g = Math.max(motSlut(SVARIGHET.flinga, SLUTSTEG.flinga), g);
     nastaTyp = slumpaTyp(foljd.par);
-    if (!typ.ducka && !nastaTyp.ducka) g = Math.max(g, motSlut(BANA.hopphopp, SLUTSTEG.hopphopp), TID_HOPP * hoppSkalan(fartDa) + 0.04);
+    if (!typ.ducka && !nastaTyp.ducka) g = Math.max(g, motSlut(BANA.hopphopp, SLUTSTEG.hopphopp), TID_HOPP * hoppSkalan(fartDa) + SVARIGHET.efterhopp);
     if (!typ.ducka) g = Math.max(g, TID_HOPP * hoppSkalan(fartDa) / 2 + BANA.landa);
     // luckan är g sekunder från mitt till mitt; hindren är olika breda
     const steg = () => farten(Math.floor((framme + fartDa * g) / 48)) * g;
