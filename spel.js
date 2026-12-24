@@ -3180,7 +3180,7 @@ function visaVrid() {
     if (dold) { anpassa(); ritaKnappar(); }
     document.querySelector('meta[name="theme-color"]').content = dold ? '#1c2876' : VRIDFARGER[0];   // Safaris fält i sidans rosa
   }
-  if (!dold) ritaVridbakgrund();
+  if (!dold) { ritaVridbakgrund(); glittraJul(); }
 }
 // Ett tryck på ROTERA TELEFONEN tar fram Safaris menyrad (ägaren). En sida kan inte visa raden själv, men Safari fäller ut den
 // när en sida laddas, så sidan laddas om. Mitt i ett åk görs det bara om raden verkligen är hopfälld, för åket går förlorat:
@@ -3204,7 +3204,29 @@ function ritaVridbakgrund() {
   VRIDFARGER.forEach((f, i) => { g.fillStyle = f; g.fillRect(0, i * rand, 1, hojd - 2 * i * rand); });
 }
 // ROTERA TELEFONEN i ägarens pixelbokstäver, två rader. Storleken sätts i stil.css.
+// Under julhelgen, 24–26 december efter enhetens klocka, står det GOD JUL överst (ägaren). ?datum=12-25 för att testa.
+const DATUM = params.get('datum') || (d => d.getMonth() + 1 + '-' + d.getDate())(new Date());
+const JULHELG = ['12-24', '12-25', '12-26'].includes(DATUM);
+// Hälsningen glittrar som glittermössorna: några pixlar blixtrar till vitt i varje läge. Stilla vid minska rörelse.
+let julPixlar = null, julLage = -1;
+function julensPixlar(c) {
+  const d = c.getContext('2d', SRGB).getImageData(0, 0, c.width, c.height).data, ut = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) ut.push([i / 4 % c.width, Math.floor(i / 4 / c.width)]);
+  return ut;
+}
+function glittraJul() {
+  if (!JULHELG || !julPixlar || lugnt) return;
+  const lage = Math.floor(performance.now() / (1000 / GLITTER.fps));
+  if (lage === julLage) return; julLage = lage;
+  const g = document.getElementById('vridjul').getContext('2d', SRGB);
+  julPixlar.forEach(([px, py]) => {
+    const r = Math.random(); g.fillStyle = r < 0.12 ? '#ffffff' : r < 0.3 ? '#fff0a8' : r < 0.4 ? '#ffb822' : '#ffd94a';
+    g.fillRect(px, py, 1, 1);
+  });
+}
 function ritaVridtext() {
+  const jul = document.getElementById('vridjul');   // saknas om telefonen har en äldre index.html i minnet
+  if (jul) { jul.hidden = !JULHELG; if (JULHELG) ritaVridrader('vridjul', ['GOD JUL!'], '#ffd94a'); julPixlar = julensPixlar(jul); }
   ritaVridrader('vridtext', ['ROTERA', 'TELEFONEN'], '#ffffff');
   const tips = document.getElementById('vridtips'); tips.hidden = !hemtips;
   if (hemtips) ritaVridrader('vridtips', ['SPARA PÅ HEMSKÄRMEN', 'FÖR FULLSKÄRM'], '#e3bfee');

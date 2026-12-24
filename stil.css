@@ -36,6 +36,8 @@ canvas {
 }
 #vrid[hidden] { display: none; }
 #vridbakgrund { position: absolute; left: 0; top: 0; z-index: -1; }
+#vridjul { width: min(52vw, 240px); height: auto; margin-bottom: 18px; }   /* GOD JUL 24–26 december */
+#vridjul[hidden] { display: none; }
 #vridtext { width: min(70vw, 340px); height: auto; margin-top: 4px; }
 #vridtips { width: min(62vw, 300px); height: auto; margin-top: 10px; }
 #vridtips[hidden] { display: none; }
