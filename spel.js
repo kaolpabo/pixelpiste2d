@@ -322,14 +322,14 @@ function special(namn, id, egenskaper) {
 // tills ägaren ger sina värden.
 const FIGURER = {
   brun_gron: ny('M', 'brun_gron', [6, 5, 8, 2, 4], ['gron', 'gron', 'brun'], ['IQ', 8], ['GRAVITAS', 7]),
-  ljus_rosa: ny('A-S', 'ljus_rosa', [5, 6, 4, 3, 7], ['rosa', 'lila', 'magenta'], ['PIZZAZZ', 7]),
+  ljus_rosa: ny('A-S', 'ljus_rosa', [5, 6, 4, 3, 7], ['rosa', 'lila', 'magenta'], ['PIZZAZZ', 7], ['FIKA', 7]),
   blond_bla: ny('PH', 'blond_bla', [4, 7, 6, 5, 3], ['bla', 'bla', 'brun'], ['GRISCH', 1], ['HYPE', 8]),
   // ägarens tre nya 2026-12-22, staplarna är PLATSHÅLLARE. Hopp, volt och bak har ägarens huvud
   // på samma kropp som A-S (PA, B) och M (m. M), i gubbens egna färger.
   brun_lila: { ...ny('PA', 'brun_lila', [7, 4, 5, 6, 5], ['lila', 'lila', 'rosa']),
     egenskaper: [['SANGUIN', 4, 8], ['CHOLERIC', 2, 8], ['MELANCHOL', 7, 8], ['PHLEGMA', 5, 8], ['LAKTOS', 0, 8]] },   // ägarens fem egna
-  blond_rosa: ny('B', 'blond_rosa', [5, 5, 7, 4, 6], ['cerise', 'vinrod', 'rosa'], ['R', 0], ['SLAY', 8]),
-  blond_orange: ny('m. M', 'blond_orange', [6, 6, 5, 7, 4], ['orange', 'vinrod', 'rod'], ['STEK', 6], ['DRIP', 7]),
+  blond_rosa: ny('B', 'blond_rosa', [5, 5, 7, 4, 6], ['cerise', 'vinrod', 'rosa'], ['R', 0], ['STIL', 8]),
+  blond_orange: ny('m. M', 'blond_orange', [6, 6, 5, 7, 4], ['orange', 'vinrod', 'rod'], ['STEK', 6], ['SOLENERGI', 7]),
   // Katten Z (ägaren 2026-12-22): sitter på figurskärmen, står på fyra ben när den åker och
   // på bakbenen när den hoppar. Inga mössor eller glasögon: ägaren ritar egna tillbehör, som
   // läggs i plagg. Skidorna är som gubbarnas: 15 pixlar i backen, 18 i hoppet. blinkOgon: ögonens pixlar i stand.
