@@ -322,7 +322,7 @@ function special(namn, id, egenskaper) {
 // tills ägaren ger sina värden.
 const FIGURER = {
   brun_gron: ny('M', 'brun_gron', [6, 5, 8, 2, 4], ['gron', 'gron', 'brun'], ['IQ', 8], ['GRAVITAS', 7]),
-  ljus_rosa: ny('A-S', 'ljus_rosa', [5, 6, 4, 3, 7], ['rosa', 'lila', 'magenta'], ['PIZZAZZ', 7], ['FIKA', 7]),
+  ljus_rosa: ny('A-S', 'ljus_rosa', [5, 6, 4, 3, 7], ['rosa', 'lila', 'magenta'], ['PIZZAZZ', 7], ['FIKA', 8]),
   blond_bla: ny('PH', 'blond_bla', [4, 7, 6, 5, 3], ['bla', 'bla', 'brun'], ['GRISCH', 1], ['HYPE', 8]),
   // ägarens tre nya 2026-12-22, staplarna är PLATSHÅLLARE. Hopp, volt och bak har ägarens huvud
   // på samma kropp som A-S (PA, B) och M (m. M), i gubbens egna färger.
