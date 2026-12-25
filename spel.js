@@ -1219,7 +1219,9 @@ function ritaRuta(r, px, py) {
 // Hög hatt med duva (ägarens pixlar 2026-12-25). plats: så många bildpixlar hatten och duvan tar ovanför huvudet.
 // När man väljer hatten: efter vanta sekunder lyfts den (lyft, under tid upp), duvan sitter kvar en stund (sitt),
 // flyger sedan snett uppåt (flyg sekunder, fps bilder i sekunden) och hatten sätter sig igen (ner).
-const HATT = { plats: 5, vanta: 2, upp: 0.35, lyft: 6, sitt: 0.6, flyg: 1.6, fps: 10, ner: 0.35 };
+// Sedan upprepas det så länge figurskärmen syns, med igen[0] + slump igen[1] sekunders paus.
+// sank: så många bildpixlar ner över pannan hatten sitter. ner_fs: så mycket gubben flyttas ner på figurskärmen.
+const HATT = { plats: 5, sank: 1, ner_fs: 4, igen: [5, 6], vanta: 2, upp: 0.35, lyft: 8, sitt: 0.6, flyg: 1.6, fps: 10, ner: 0.35 };
 const hatt = { bild: null, duva: [], sitter: null };
 let duvaStart = 0;
 async function laddaHatt() {
@@ -1233,19 +1235,34 @@ function huvudMitt(kropp) {
   for (let i = 0; i < kropp.width; i++) if (d[i * 4 + 3] >= 128) { if (a < 0) a = i; b = i; }
   return Math.round((a + b + 1) / 2);
 }
-// Gubben med plats ovanför huvudet, och hatten dit om den ges. Brättet täcker de två översta raderna.
-function paHatt(bild, kropp, h) {
+// Gubben med plats ovanför huvudet, och hatten dit om den ges. Brättet täcker de tre översta raderna.
+// I sidoprofil (sida) tas en pixelrad bort längs högra kanten, på både brättet och kullen.
+function paHatt(bild, kropp, h, sida) {
   const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height + HATT.plats;
   const g = c.getContext('2d', { ...SRGB, willReadFrequently: true }); g.drawImage(bild, 0, HATT.plats);
-  if (h) g.drawImage(h, Math.max(0, Math.min(c.width - h.width, huvudMitt(kropp) - h.width / 2)), 0);
+  if (h) {
+    const w = h.width - (sida ? 1 : 0);
+    g.drawImage(sida ? smalHatt(h) : h, 0, 0, w, h.height, Math.max(0, Math.min(c.width - w, huvudMitt(kropp) - h.width / 2)), HATT.sank, w, h.height);
+  }
+  return c;
+}
+// Kullen (raderna ovanför brättets två) en pixel smalare till höger
+function smalHatt(h) {
+  const c = document.createElement('canvas'); c.width = h.width; c.height = h.height;
+  const g = c.getContext('2d', SRGB); g.drawImage(h, 0, 0);
+  g.clearRect(h.width - 3, 0, 1, h.height - 2);
   return c;
 }
 const duvaTid = () => (performance.now() - duvaStart) / 1000 - HATT.vanta;
 function duvanSyns() {
-  if (!duvaStart || lugnt || val.mossa !== 'hatt' || !figur.stand.utanHatt) return false;
+  if (lugnt || val.mossa !== 'hatt' || !figur.stand.utanHatt) return false;
+  if (!duvaStart) duvaStart = performance.now();
   const t_ = duvaTid();
-  if (t_ > HATT.upp + HATT.sitt + HATT.flyg + HATT.ner) duvaStart = 0;
-  return duvaStart && t_ >= 0;
+  if (t_ > HATT.upp + HATT.sitt + HATT.flyg + HATT.ner) {   // klart: nästa gång efter en paus
+    duvaStart = performance.now() + (HATT.igen[0] + Math.random() * HATT.igen[1] - HATT.vanta) * 1000;
+    return false;
+  }
+  return t_ >= 0;
 }
 // Gubben i dubbel storlek utan hatt och den lyfta hatten, med duvan så länge den sitter. gx, gy: gubbens övre vänstra hörn (scenpixlar).
 function ritaDuvan(gx, gy) {
@@ -1253,7 +1270,7 @@ function ritaDuvan(gx, gy) {
   const bild = (b, px, py) => x.drawImage(b, Math.round(px) * LCELL, Math.round(py) * LCELL, b.width * 2 * LCELL, b.height * 2 * LCELL);
   x.drawImage(s.c, gx * LCELL, gy * LCELL, s.w * 2, s.h * 2);
   const lyft = nerT > 0 ? HATT.lyft * (1 - Math.min(1, nerT / HATT.ner)) : HATT.lyft * Math.min(1, t_ / HATT.upp);
-  bild(hatt.bild, gx + 2 * (mitt - 7), gy - 2 * Math.round(lyft));
+  bild(hatt.bild, gx + 2 * (mitt - 7), gy + 2 * (HATT.sank - Math.round(lyft)));
   // duvan sitter som i ägarens exempel: nedersta raden på huvudets översta
   if (flygT < 0) bild(hatt.sitter, gx + 2 * (mitt - 2), gy + 2 * (HATT.plats - 4));
 }
@@ -1300,19 +1317,20 @@ function ritaFigurskarm() {
   const flytt = Math.round((FS.stylaFigur.x - FS.figur.x) * mjuk((stylaT - 0.05) / 0.45));
   const fx = FS.figur.x + flytt;
   const last = figurLas(val.figur);        // låst figur: siluett med hänglås, och poängen i stället för namnet
-  const figY = oy + FS.figur.y - (last ? 0 : (f.topp || figur.stand.topp || 0)) * 2;
+  const ner = !last && val.mossa === 'hatt' ? HATT.ner_fs : 0;
+  const figY = oy + FS.figur.y + ner - (last ? 0 : (f.topp || figur.stand.topp || 0)) * 2;
   if (!last && duvanSyns()) ritaDuvan(ox + fx, figY);
   else x.drawImage(last ? figurSiluett() : f.c, (ox + fx) * LCELL, figY * LCELL, f.w * 2, f.h * 2);
   if (last) ritaLas(ox + fx + 16 - 3, oy + FS.figur.y + 13);
   if (ut < 1) { ritaPil(ox + FS.pilV.x + flytt, oy + FS.pilV.y, false); ritaPil(ox + FS.pilH.x + flytt, oy + FS.pilH.y, true); }
   const lw = Math.round(FS.linje.w + (FS.stylaLinje.w - FS.linje.w) * mjuk(stylaT / 0.5));
   // linjen och namnet centreras under gubben (figurens mitt = fx + 16)
-  fyll(ox + fx + 16 - Math.floor(lw / 2), oy + FS.linje.y, lw, 1, FS.lila);
+  fyll(ox + fx + 16 - Math.floor(lw / 2), oy + FS.linje.y + ner, lw, 1, FS.lila);
   if (last || (tittSenast && stylaT === 1)) {
     const s = kvarText(last || tittSenast), prick = Math.max(1, Math.floor(cellDev * FS.radStorlek));
-    skrivLiten(s, ox + fx + 16 - textBredd(s) * prick / cellDev / 2, oy + FS.namn.y, FS.mork, prick);
+    skrivLiten(s, ox + fx + 16 - textBredd(s) * prick / cellDev / 2, oy + FS.namn.y + ner, FS.mork, prick);
   } else {
-    skriv(fig.namn, ox + fx + 16 - Math.floor(textBredd(fig.namn) / 2), oy + FS.namn.y, FS.mork);
+    skriv(fig.namn, ox + fx + 16 - Math.floor(textBredd(fig.namn) / 2), oy + FS.namn.y + ner, FS.mork);
   }
   if (ut < 1) {
     // panelen, staplarna, STYLA och KLAR glider ut till höger kant av scenen
@@ -1405,7 +1423,7 @@ function placeraFigurknappar() {
 function placeraStyla() { /* klädmenyn i HTML används inte längre (se STYLA-rutorna) */ }
 function oppnaFigurskarm() {
   titt = {}; tittSenast = null; figurcitat = '';
-  tillstand = 'figur'; styla = false; stylaT = stylaMal = 0; fsFas = 'vanlig'; fsPlats = ''; elInfo.textContent = '';
+  tillstand = 'figur'; duvaStart = 0; styla = false; stylaT = stylaMal = 0; fsFas = 'vanlig'; fsPlats = ''; elInfo.textContent = '';
   elFigurnamn.textContent = 'Figur ' + FIGURER[val.figur].namn;
   visaMeny(); FSKNAPPAR.nasta.el.focus();
 }
@@ -1750,7 +1768,7 @@ function byggFigur() {
     });
     const medHatt = val.mossa === 'hatt' && !!f.plagg.mossa;
     const hojdKropp = lager[0];
-    const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild) : komponera(lager);
+    const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild, ['sida', 'duck', 'sidhopp'].includes(p)) : komponera(lager);
     if (medHatt) glittrar.forEach(g => { g.bild = paHatt(g.bild, hojdKropp, null); });
     figur[p] = forstora([liten]);
     figur[p].topp = medHatt ? HATT.plats : 0;   // så många bildpixlar över huvudet
@@ -1970,7 +1988,7 @@ function form(kropp, sken) {
   const xs = kropp.punkter.map(p => p.x), ys = kropp.punkter.map(p => p.y);
   const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
   const v = (f, i) => parseInt(f.substr(i, 2), 16);
-  return kropp.punkter.map(p => {
+  const punkter = kropp.punkter.map(p => {
     let alfa = 1;
     if (sken && p.farg !== kropp.karna) {
       // hur långt pixeln ligger från himlen mot solens färg (0–1)
@@ -1980,6 +1998,13 @@ function form(kropp, sken) {
     }
     return { dx: Math.round(p.x - mx), dy: Math.round(p.y - my), farg: p.farg, alfa };
   });
+  if (!sken) return punkter;
+  // Solen görs lika på båda sidor: i ägarens dagbild stack en liten pixel ut till vänster.
+  // Varje pixel får högst den styrka som pixeln mitt emot har, och saknas den ritas ingen.
+  return punkter.map(p => {
+    const m = punkter.find(q => q.dx === -p.dx && q.dy === p.dy);
+    return { ...p, alfa: m ? Math.min(p.alfa, m.alfa) : 0 };
+  }).filter(p => p.alfa > 0);
 }
 function lasBakgrund() {
   Object.keys(BAKGRUNDER).forEach(bid => { scener[bid] = lasEnBakgrund(kallbilder['bg/' + bid]); });
@@ -3083,18 +3108,22 @@ const fsZoom = () => FS_ZOOM && tillstand === 'figur' ? Math.min(BRED / FS.b, HO
 // enstaka träd, och fram till full allt tätare, men aldrig tätt. lucka: avstånd mellan träden i logiska pixlar
 // [minst, extra slump] vid fran och vid full. takt: träden rör sig så stor del av farten (de står längre bort).
 // sjunk: så många bildpixlar ner i snön. dis: hur mycket de tonas mot himlen.
-const SKOG = { fran: 200, full: 450, lucka: { fran: [1100, 600], full: [260, 420] }, takt: 0.35, sjunk: 2, dis: 0.12 };
-const skog = { trad: [], kvar: 0, bilder: null };
+const SKOG = { fran: 300, full: 550, lucka: { fran: [1100, 600], full: [260, 420] }, 
+  // två led: det bortre är blekare, rör sig långsammare och står djupare i snön, så att det ser mindre ut
+  led: [{ takt: 0.22, sjunk: 6, dis: 0.6, tathet: 0.75 }, { takt: 0.35, sjunk: 2, dis: 0.22, tathet: 1 }] };
+const skog = { trad: [], kvar: [0, 0], bilder: null };
 async function laddaSkog() { skog.bilder = await Promise.all(['skog_liten', 'skog_stor'].map(n => ladda('bilder/skog/' + n + '.png'))); }
-function nollaSkog() { skog.trad.length = 0; skog.kvar = 0; }
+function nollaSkog() { skog.trad.length = 0; skog.kvar = [0, 0]; }
 function uppdateraSkog(fart, dt) {
-  const steg = fart * SKOG.takt * dt;
-  skog.trad.forEach(o => { o.x -= steg; });
-  while (skog.trad.length && skog.trad[0].x < -(KANT.v + 40) * LCELL) skog.trad.shift();
-  if (poang < SKOG.fran || (skog.kvar -= steg) > 0) return;
-  const k = Math.min(1, (poang - SKOG.fran) / (SKOG.full - SKOG.fran)), L = SKOG.lucka;
-  skog.trad.push({ x: (BRED + KANT.h) * LCELL, nr: Math.random() < 0.55 ? 0 : 1 });
-  skog.kvar = L.fran[0] + (L.full[0] - L.fran[0]) * k + Math.random() * (L.fran[1] + (L.full[1] - L.fran[1]) * k);
+  SKOG.led.forEach((led, nr) => {
+    const steg = fart * led.takt * dt;
+    skog.trad.forEach(o => { if (o.led === nr) o.x -= steg; });
+    if (poang < SKOG.fran || (skog.kvar[nr] -= steg) > 0) return;
+    const k = Math.min(1, (poang - SKOG.fran) / (SKOG.full - SKOG.fran)), L = SKOG.lucka;
+    skog.trad.push({ x: (BRED + KANT.h) * LCELL, led: nr, nr: Math.random() < 0.55 ? 0 : 1 });
+    skog.kvar[nr] = (L.fran[0] + (L.full[0] - L.fran[0]) * k + Math.random() * (L.fran[1] + (L.full[1] - L.fran[1]) * k)) / led.tathet;
+  });
+  skog.trad = skog.trad.filter(o => o.x > -(KANT.v + 40) * LCELL);
 }
 // Träden i bakgrundens ljus: färgerna gånger snöns (mörkare i skymning och natt) och lite mot himlens. Görs en gång per bakgrund.
 function skogsBilder(sc) {
@@ -3103,14 +3132,14 @@ function skogsBilder(sc) {
   const pg = prov.getContext('2d', { ...SRGB, willReadFrequently: true });
   const rgb = farg => { pg.fillStyle = farg; pg.fillRect(0, 0, 1, 1); return pg.getImageData(0, 0, 1, 1).data.slice(0, 3); };
   const sno = rgb(sc.sno), himmel = rgb(sc.rader[Math.min(sc.rader.length - 1, 30)]);
-  sc.skog = skog.bilder.map(b => {
+  sc.skog = SKOG.led.map(led => skog.bilder.map(b => {
     const c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
     const g = c.getContext('2d', SRGB); g.drawImage(b, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height), u = d.data;
-    for (let i = 0; i < u.length; i += 4) for (let k = 0; k < 3; k++) u[i + k] = Math.round((u[i + k] * sno[k] / 255) * (1 - SKOG.dis) + himmel[k] * SKOG.dis);
+    for (let i = 0; i < u.length; i += 4) for (let k = 0; k < 3; k++) u[i + k] = Math.round((u[i + k] * sno[k] / 255) * (1 - led.dis) + himmel[k] * led.dis);
     g.putImageData(d, 0, 0);
     return forstora([c]);
-  });
+  }));
   sc.skogCell = cellDev;
   return sc.skog;
 }
@@ -3118,9 +3147,11 @@ function skogsBilder(sc) {
 function ritaSkog(sc) {
   if ((tillstand !== 'spel' && tillstand !== 'slut') || !skog.trad.length) return;
   const b = skogsBilder(sc);
-  skog.trad.forEach(o => {
-    const t_ = b[o.nr], px = Math.round(o.x / LCELL) * LCELL;
-    x.drawImage(t_.c, px, Math.round(markY(px + t_.w / 2) / LCELL) * LCELL + SKOG.sjunk * LCELL - t_.h, t_.w, t_.h);
+  // Träden flyttas en skärmpunkt i taget, i sid- och höjdled samtidigt. Hela bildpixlar fick dem att hoppa uppåt i backen.
+  const q = LCELL / cellDev, jamn = v => Math.round(v / q) * q;
+  [...skog.trad].sort((p, r) => p.led - r.led).forEach(o => {      // bortre ledet först
+    const t_ = b[o.led][o.nr], px = jamn(o.x);
+    x.drawImage(t_.c, px, jamn(markY(px + t_.w / 2) + SKOG.led[o.led].sjunk * LCELL - t_.h), t_.w, t_.h);
   });
 }
 function rita() {
