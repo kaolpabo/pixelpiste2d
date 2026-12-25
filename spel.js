@@ -1218,10 +1218,10 @@ function ritaRuta(r, px, py) {
 }
 // Hög hatt med duva (ägarens pixlar 2026-12-25). plats: så många bildpixlar hatten och duvan tar ovanför huvudet.
 // När man väljer hatten: efter vanta sekunder lyfts den (lyft, under tid upp), duvan sitter kvar en stund (sitt),
-// flyger sedan snett uppåt (flyg sekunder, fps bilder i sekunden) och hatten sätter sig igen (ner).
+// flyger sedan snett uppåt ända ut ur bild (fart scenpixlar i sekunden, fps bilder i sekunden; flyg räknas om efter skärmen) och hatten sätter sig igen (ner).
 // Sedan upprepas det så länge figurskärmen syns, med igen[0] + slump igen[1] sekunders paus.
 // sank: så många bildpixlar ner över pannan hatten sitter. ner_fs: så mycket gubben flyttas ner på figurskärmen.
-const HATT = { plats: 5, sank: 1, ner_fs: 4, igen: [5, 6], vanta: 2, upp: 0.35, lyft: 8, sitt: 0.6, flyg: 1.6, fps: 10, ner: 0.35 };
+const HATT = { plats: 5, sank: 1, ner_fs: 4, igen: [10, 20], vanta: 2, upp: 0.35, lyft: 8, sitt: 0.6, flyg: 1.7, fart: 70, fps: 10, ner: 0.35 };
 const hatt = { bild: null, duva: [], sitter: null };
 let duvaStart = 0;
 async function laddaHatt() {
@@ -1277,10 +1277,14 @@ function ritaDuvan(gx, gy) {
 // Den flygande duvan ritas sist, så att den syns framför rutorna
 function ritaDuvaFlyger(gx, gy) {
   const flygT = duvaTid() - HATT.upp - HATT.sitt;
+  const x0 = gx + 2 * (figur.stand.mitt - 2), y0 = gy + 2 * (HATT.plats - 5);
+  // målet ligger strax utanför skärmens övre högra hörn, så att duvan alltid hinner ur bild
+  const x1 = BRED + KANT.h + 2, y1 = -KANT.o - 14;
+  HATT.flyg = Math.hypot(x1 - x0, y1 - y0) / HATT.fart;
   if (flygT < 0 || flygT >= HATT.flyg) return;
   const k = flygT / HATT.flyg, b = hatt.duva[Math.floor(flygT * HATT.fps) % hatt.duva.length];
-  const px = gx + 2 * (figur.stand.mitt - b.width / 2) + 2 * Math.round(k * 45), py = gy + 2 * (HATT.plats - 5) - 2 * Math.round(k * 5);
-  x.drawImage(b, Math.round(px) * LCELL, py * LCELL, b.width * 2 * LCELL, b.height * 2 * LCELL);
+  const px = Math.round(x0 + (x1 - x0) * k), py = Math.round(y0 + (y1 - y0) * k);
+  x.drawImage(b, px * LCELL, py * LCELL, b.width * 2 * LCELL, b.height * 2 * LCELL);
 
 }
 let figurcitat = '', figurcitatTill = 0;           // det gubben säger och när (ms) det försvinner
