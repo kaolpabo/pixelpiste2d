@@ -66,6 +66,7 @@ const LASTA = [
   { id: 'glittermossor', plagg: 'mossa', val: ['bla_monster', 'mint_monster', 'rosa_monster'], poang: 200 },
   { id: 'militarbyxor', plagg: 'byxor', val: ['militar'], poang: 250 },
   { id: 'silverbyxor', plagg: 'byxor', val: ['disco_silver'], poang: 350 },
+  { id: 'hatt', plagg: 'mossa', val: ['hatt'], poang: 400 },
   { id: 'guldbyxor', plagg: 'byxor', val: ['disco_guld'], poang: 500 },
   { id: 'caesar', figur: 'caesar', poang: DATOR ? 550 : 500 },
   { id: 'tycho', figur: 'tycho', poang: 650 },
@@ -292,7 +293,7 @@ const NYA_PLAGG = ([troja, byxor, vantar]) => ({
   mossa: {
     namn: 'Mössa', inget: 'Ingen',
     val: { bla: 'Blå', gron: 'Grön', lila: 'Lila', bla_monster: 'Blå glitter', mint_monster: 'Mint glitter',
-           rosa_monster: 'Rosa glitter', pannband_rod: 'Rött pannband', pannband_svart: 'Svart pannband' },
+           rosa_monster: 'Rosa glitter', pannband_rod: 'Rött pannband', pannband_svart: 'Svart pannband', hatt: 'Hög hatt' },
     glitter: ['bla_monster', 'mint_monster', 'rosa_monster'],   // glittrar live, se GLITTER
   },
   glasogon: {
@@ -833,6 +834,7 @@ function byggMeny() {
   });
 }
 function valtAndrat() {
+  if (val.mossa !== 'hatt') duvaStart = 0; else if (!duvaStart) duvaStart = performance.now();
   // menyn byggs om; flytta tillbaka fokus till samma knapp för den som använder tangentbord
   const a = document.activeElement, rad = a && a.closest && a.closest('.menyrad');
   const minne = rad ? [rad.getAttribute('aria-label'), a.textContent] : null;
@@ -846,7 +848,7 @@ function valtAndrat() {
 // Förhandsbilden visar figuren stående utan skidor (stand), som utanför backen.
 // Heltalsförstoring så att pixlarna är skarpa: ca 4 skärmpunkter per bildpixel.
 function ritaForhand() {
-  const kropp = figurbilder[val.figur].kropp.stand;
+  const bild = figurBild('stand'), kropp = { width: bild.w / LCELL, height: bild.h / LCELL };
   const skala = Math.max(2, Math.round(4 * dpr));
   elForhand.width = kropp.width * skala; elForhand.height = kropp.height * skala;
   elForhand.style.width = (elForhand.width / dpr) + 'px'; elForhand.style.height = (elForhand.height / dpr) + 'px';
@@ -1214,6 +1216,56 @@ function ritaRuta(r, px, py) {
     }
   });
 }
+// Hög hatt med duva (ägarens pixlar 2026-12-25). plats: så många bildpixlar hatten och duvan tar ovanför huvudet.
+// När man väljer hatten: efter vanta sekunder lyfts den (lyft, under tid upp), duvan sitter kvar en stund (sitt),
+// flyger sedan snett uppåt (flyg sekunder, fps bilder i sekunden) och hatten sätter sig igen (ner).
+const HATT = { plats: 5, vanta: 2, upp: 0.35, lyft: 6, sitt: 0.6, flyg: 1.6, fps: 10, ner: 0.35 };
+const hatt = { bild: null, duva: [], sitter: null };
+let duvaStart = 0;
+async function laddaHatt() {
+  hatt.bild = await ladda('bilder/hatt/hatt.png');
+  hatt.sitter = await ladda('bilder/hatt/duva_sitter.png');
+  hatt.duva = await Promise.all([1, 2, 3, 4, 5, 6].map(n => ladda('bilder/hatt/duva_' + n + '.png')));
+}
+// Huvudets mitt i bildpixlar: mitten av kroppens översta rad
+function huvudMitt(kropp) {
+  const d = pixlar(kropp); let a = -1, b = -1;
+  for (let i = 0; i < kropp.width; i++) if (d[i * 4 + 3] >= 128) { if (a < 0) a = i; b = i; }
+  return Math.round((a + b + 1) / 2);
+}
+// Gubben med plats ovanför huvudet, och hatten dit om den ges. Brättet täcker de två översta raderna.
+function paHatt(bild, kropp, h) {
+  const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height + HATT.plats;
+  const g = c.getContext('2d', { ...SRGB, willReadFrequently: true }); g.drawImage(bild, 0, HATT.plats);
+  if (h) g.drawImage(h, Math.max(0, Math.min(c.width - h.width, huvudMitt(kropp) - h.width / 2)), 0);
+  return c;
+}
+const duvaTid = () => (performance.now() - duvaStart) / 1000 - HATT.vanta;
+function duvanSyns() {
+  if (!duvaStart || lugnt || val.mossa !== 'hatt' || !figur.stand.utanHatt) return false;
+  const t_ = duvaTid();
+  if (t_ > HATT.upp + HATT.sitt + HATT.flyg + HATT.ner) duvaStart = 0;
+  return duvaStart && t_ >= 0;
+}
+// Gubben i dubbel storlek utan hatt och den lyfta hatten, med duvan så länge den sitter. gx, gy: gubbens övre vänstra hörn (scenpixlar).
+function ritaDuvan(gx, gy) {
+  const s = figur.stand.utanHatt, t_ = duvaTid(), mitt = figur.stand.mitt, flygT = t_ - HATT.upp - HATT.sitt, nerT = flygT - HATT.flyg;
+  const bild = (b, px, py) => x.drawImage(b, Math.round(px) * LCELL, Math.round(py) * LCELL, b.width * 2 * LCELL, b.height * 2 * LCELL);
+  x.drawImage(s.c, gx * LCELL, gy * LCELL, s.w * 2, s.h * 2);
+  const lyft = nerT > 0 ? HATT.lyft * (1 - Math.min(1, nerT / HATT.ner)) : HATT.lyft * Math.min(1, t_ / HATT.upp);
+  bild(hatt.bild, gx + 2 * (mitt - 7), gy - 2 * Math.round(lyft));
+  // duvan sitter som i ägarens exempel: nedersta raden på huvudets översta
+  if (flygT < 0) bild(hatt.sitter, gx + 2 * (mitt - 2), gy + 2 * (HATT.plats - 4));
+}
+// Den flygande duvan ritas sist, så att den syns framför rutorna
+function ritaDuvaFlyger(gx, gy) {
+  const flygT = duvaTid() - HATT.upp - HATT.sitt;
+  if (flygT < 0 || flygT >= HATT.flyg) return;
+  const k = flygT / HATT.flyg, b = hatt.duva[Math.floor(flygT * HATT.fps) % hatt.duva.length];
+  const px = gx + 2 * (figur.stand.mitt - b.width / 2) + 2 * Math.round(k * 45), py = gy + 2 * (HATT.plats - 5) - 2 * Math.round(k * 5);
+  x.drawImage(b, Math.round(px) * LCELL, py * LCELL, b.width * 2 * LCELL, b.height * 2 * LCELL);
+
+}
 let figurcitat = '', figurcitatTill = 0;           // det gubben säger och när (ms) det försvinner
 const pratar = () => figurcitat && stylaT === 0 && !styla && performance.now() < figurcitatTill;
 // Ett tryck till på gubben, på bubblan eller bredvid stänger citatet
@@ -1248,7 +1300,9 @@ function ritaFigurskarm() {
   const flytt = Math.round((FS.stylaFigur.x - FS.figur.x) * mjuk((stylaT - 0.05) / 0.45));
   const fx = FS.figur.x + flytt;
   const last = figurLas(val.figur);        // låst figur: siluett med hänglås, och poängen i stället för namnet
-  x.drawImage(last ? figurSiluett() : f.c, (ox + fx) * LCELL, (oy + FS.figur.y) * LCELL, f.w * 2, f.h * 2);
+  const figY = oy + FS.figur.y - (last ? 0 : (f.topp || figur.stand.topp || 0)) * 2;
+  if (!last && duvanSyns()) ritaDuvan(ox + fx, figY);
+  else x.drawImage(last ? figurSiluett() : f.c, (ox + fx) * LCELL, figY * LCELL, f.w * 2, f.h * 2);
   if (last) ritaLas(ox + fx + 16 - 3, oy + FS.figur.y + 13);
   if (ut < 1) { ritaPil(ox + FS.pilV.x + flytt, oy + FS.pilV.y, false); ritaPil(ox + FS.pilH.x + flytt, oy + FS.pilH.y, true); }
   const lw = Math.round(FS.linje.w + (FS.stylaLinje.w - FS.linje.w) * mjuk(stylaT / 0.5));
@@ -1288,6 +1342,7 @@ function ritaFigurskarm() {
     FS.rutor.forEach(r => ritaRuta(r, ox + r.x + (r.x < 64 ? -vanster : hoger), oy + r.y));
     ritaFsKnapp(FS.stylaKlar, ox + hoger, oy);
   }
+  if (!last && duvanSyns()) ritaDuvaFlyger(ox + fx, figY);
   placeraFigurknappar();
 }
 // Osynliga knappar ovanpå de ritade, så att de går att trycka på, nå med tangentbordet
@@ -1362,7 +1417,7 @@ function bytPlagg(id, steg) {
   delete titt[id]; tittSenast = null;
   if (last) { titt[id] = alt[i]; tittSenast = last; }        // bara titta: gubben behåller det den har på sig
   // gubbens egen färg sparas som null (inget valt)
-  else { val[id] = alt[i] === plagg.egen ? null : alt[i]; sparaVal(); }
+  else { val[id] = alt[i] === plagg.egen ? null : alt[i]; sparaVal(); if (id === 'mossa') duvaStart = alt[i] === 'hatt' ? performance.now() : 0; }
   byggFigur();
   elFigurnamn.textContent = last ? namn + ', låst. ' + kvarText(last).toLowerCase() : namn;
 }
@@ -1479,6 +1534,7 @@ let figurbilder = {};
 
 async function laddaAllt() {
   await laddaPaket();
+  await Promise.all([laddaHatt(), laddaSkog()]);
   await laddaFigurer();
   const filer = {};
   Object.values(TYPER).forEach(t => { filer[t.bild] = 'bilder/hinder/' + t.bild + '.png'; });
@@ -1503,6 +1559,7 @@ async function laddaFigurer() {
       fb.plagg[pid] = {};
       if (plagg.farga) continue;                      // färgas om i kroppen, inga bilder
       for (const vid of Object.keys(plagg.val)) {
+        if (vid === 'hatt') { fb.plagg[pid][vid] = { hatt: true }; continue; }   // en bild för alla, se HATT
         const bilder = {};
         const unika = [...new Set(POSER.map(p => plaggPose(plagg, p)))];
         const laddade = await Promise.all(unika.map(b => valfri(f.mapp + pid + '_' + vid + '_' + b + '.png')));
@@ -1687,12 +1744,17 @@ function byggFigur() {
     const glittrar = lager[0].glitter ? [lager[0].glitter] : [];   // discobyxor och glittermössa
     Object.entries(f.plagg).forEach(([pid, plagg]) => {
       const valt = !plagg.farga && val[pid] && fb.plagg[pid][val[pid]];
-      if (!valt) return;
+      if (!valt || valt.hatt) return;
       lager.push(valt[plaggPose(plagg, p)]);
       if (plagg.glitter && plagg.glitter.includes(val[pid])) glittrar.push({ bild: lager[lager.length - 1], andel: GLITTER.andel });
     });
-    const liten = komponera(lager);
+    const medHatt = val.mossa === 'hatt' && !!f.plagg.mossa;
+    const hojdKropp = lager[0];
+    const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild) : komponera(lager);
+    if (medHatt) glittrar.forEach(g => { g.bild = paHatt(g.bild, hojdKropp, null); });
     figur[p] = forstora([liten]);
+    figur[p].topp = medHatt ? HATT.plats : 0;   // så många bildpixlar över huvudet
+    if (medHatt && p === 'stand') { figur.stand.utanHatt = forstora([paHatt(komponera(lager), hojdKropp, null)]); figur.stand.mitt = huvudMitt(hojdKropp); }
     figur[p].kontur = konturAv(liten);
     figur[p].liten = liten;            // samma bild 1:1, för volten som vrids pixel för pixel
     if (glittrar.length && !lugnt) figur[p].glitter = byggGlitter(liten, glittrar, POSER.indexOf(p) + 1);
@@ -1702,7 +1764,7 @@ function byggFigur() {
     // genomskinligt glas (t.ex. de tonade) blinkar gubben; bågen ändras inte.
     if (p === 'stand' && (!val.glasogon || genomskinligt(fb.plagg.glasogon[val.glasogon]))) {
       const blink = komponera([blinkaKropp(lager[0], f.blinkOgon), ...lager.slice(1)]);
-      figur.stand.anim = { blink: forstora([blink]) };
+      figur.stand.anim = { blink: forstora([medHatt ? paHatt(blink, hojdKropp, hatt.bild) : blink]) };
     }
   });
   if (kanStyla()) byggIkoner(f, fb, standKropp); else figur.ikoner = {};
@@ -1726,7 +1788,12 @@ function byggIkoner(f, fb, kropp) {
   ['mossa', 'glasogon'].forEach(pid => {
     const vid = titt[pid] || val[pid], valt = f.plagg[pid] && vid && fb.plagg[pid][vid];
     if (!valt) { ik[pid] = null; return; }
-    const ut = new Uint8ClampedArray(pixlar(valt[plaggPose(f.plagg[pid], 'stand')]));
+    let bild_;
+    if (valt.hatt) {                     // hattens nedre del, så att den får plats i rutan med luft runt
+      const h_ = document.createElement('canvas'); h_.width = w; h_.height = h;
+      h_.getContext('2d', SRGB).drawImage(hatt.bild, 0, 2, 14, 5, 1, 1, 14, 5); bild_ = h_;
+    } else bild_ = valt[plaggPose(f.plagg[pid], 'stand')];
+    const ut = new Uint8ClampedArray(pixlar(bild_));
     if (pid === 'glasogon') {
       // Vissa glasögon (t.ex. solglasögonen) har hål där ögats svarta överkant syns och
       // blir en del av bågen på gubben. Fyll hålen med kroppens svarta pixlar.
@@ -2068,7 +2135,7 @@ rekord = spar.rekord;
 function visaPoang() { elPoang.textContent = tillstand === 'meny' ? '' : 'Poäng ' + poang + ' · Rekord ' + rekord + ' · Flingor ' + flingor_denna_tur; }
 function nyttSpel() {
   stoppaMelodi(); slutaMjukt(); infart = W + 40 + KANT.h * LCELL;
-  hinder.length = 0; fangflingor.length = 0; gnistor.length = 0; flingor_denna_tur = 0; konturTid = 0; nollaMatare(); nollaSkidspar(); extraKvar = Math.random() < (FIGURER[val.figur].extraLivChans || 0) ? 1 : 0; kraschBlink = 0; nastaFlinga = flingLucka(); planS = [[-99, -99]]; nastaTyp = null; Object.assign(foljd, { ducka: false, antal: 0, par: false }); avstand = 0; stracka = 0; poang = 0; jt = -1; snurr = -1; volt = -1; t = 0; replikTid = -99; lottaReplik(); duckKvar = 0; duckHall = null; fall.kvar = 0; hoppaSen = false; nastaAvstand = farten() * 1.5;   // första hindret efter ca 1,5 s
+  hinder.length = 0; fangflingor.length = 0; gnistor.length = 0; flingor_denna_tur = 0; konturTid = 0; nollaMatare(); nollaSkidspar(); nollaSkog(); extraKvar = Math.random() < (FIGURER[val.figur].extraLivChans || 0) ? 1 : 0; kraschBlink = 0; nastaFlinga = flingLucka(); planS = [[-99, -99]]; nastaTyp = null; Object.assign(foljd, { ducka: false, antal: 0, par: false }); avstand = 0; stracka = 0; poang = 0; jt = -1; snurr = -1; volt = -1; t = 0; replikTid = -99; lottaReplik(); duckKvar = 0; duckHall = null; fall.kvar = 0; hoppaSen = false; nastaAvstand = farten() * 1.5;   // första hindret efter ca 1,5 s
   tillstand = 'spel'; elInfo.textContent = ''; visaPoang();
   nyttRekord = false; konfetti.length = 0;
   if (upplast.length && upplast[0].liv) upplast.shift();   // hör till förra åket
@@ -2751,6 +2818,7 @@ function uppdatera(dt) {
   t += dt;
   const fart = farten();
   avstand += fart * dt;
+  uppdateraSkog(fart, dt);
   stracka = Math.floor(avstand / 48);
   poang = Math.floor(t * POANGTAKT + 1e-6);
   if (jt >= 0) { jt += dt / hoppSkala; if (jt >= TID_HOPP) { jt = -1; snurr = -1; volt = -1; if (hoppaSen) hoppa(); } }
@@ -3011,6 +3079,50 @@ function ritaPoangruta() {
 // (FS_ZOOM = true). Ägaren tyckte att det blev för inzoomat, så den är avstängd.
 const FS_ZOOM = false;
 const fsZoom = () => FS_ZOOM && tillstand === 'figur' ? Math.min(BRED / FS.b, HOJD / FS.h) : 1;
+// Skogen i bakgrunden (ägarens två träd 2026-12-25): man kommer nedanför trädgränsen. Från fran poäng kommer ett
+// enstaka träd, och fram till full allt tätare, men aldrig tätt. lucka: avstånd mellan träden i logiska pixlar
+// [minst, extra slump] vid fran och vid full. takt: träden rör sig så stor del av farten (de står längre bort).
+// sjunk: så många bildpixlar ner i snön. dis: hur mycket de tonas mot himlen.
+const SKOG = { fran: 200, full: 450, lucka: { fran: [1100, 600], full: [260, 420] }, takt: 0.35, sjunk: 2, dis: 0.12 };
+const skog = { trad: [], kvar: 0, bilder: null };
+async function laddaSkog() { skog.bilder = await Promise.all(['skog_liten', 'skog_stor'].map(n => ladda('bilder/skog/' + n + '.png'))); }
+function nollaSkog() { skog.trad.length = 0; skog.kvar = 0; }
+function uppdateraSkog(fart, dt) {
+  const steg = fart * SKOG.takt * dt;
+  skog.trad.forEach(o => { o.x -= steg; });
+  while (skog.trad.length && skog.trad[0].x < -(KANT.v + 40) * LCELL) skog.trad.shift();
+  if (poang < SKOG.fran || (skog.kvar -= steg) > 0) return;
+  const k = Math.min(1, (poang - SKOG.fran) / (SKOG.full - SKOG.fran)), L = SKOG.lucka;
+  skog.trad.push({ x: (BRED + KANT.h) * LCELL, nr: Math.random() < 0.55 ? 0 : 1 });
+  skog.kvar = L.fran[0] + (L.full[0] - L.fran[0]) * k + Math.random() * (L.fran[1] + (L.full[1] - L.fran[1]) * k);
+}
+// Träden i bakgrundens ljus: färgerna gånger snöns (mörkare i skymning och natt) och lite mot himlens. Görs en gång per bakgrund.
+function skogsBilder(sc) {
+  if (sc.skog && sc.skogCell === cellDev) return sc.skog;
+  const prov = document.createElement('canvas'); prov.width = prov.height = 1;
+  const pg = prov.getContext('2d', { ...SRGB, willReadFrequently: true });
+  const rgb = farg => { pg.fillStyle = farg; pg.fillRect(0, 0, 1, 1); return pg.getImageData(0, 0, 1, 1).data.slice(0, 3); };
+  const sno = rgb(sc.sno), himmel = rgb(sc.rader[Math.min(sc.rader.length - 1, 30)]);
+  sc.skog = skog.bilder.map(b => {
+    const c = document.createElement('canvas'); c.width = b.width; c.height = b.height;
+    const g = c.getContext('2d', SRGB); g.drawImage(b, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), u = d.data;
+    for (let i = 0; i < u.length; i += 4) for (let k = 0; k < 3; k++) u[i + k] = Math.round((u[i + k] * sno[k] / 255) * (1 - SKOG.dis) + himmel[k] * SKOG.dis);
+    g.putImageData(d, 0, 0);
+    return forstora([c]);
+  });
+  sc.skogCell = cellDev;
+  return sc.skog;
+}
+// Ritas före marken, så att backen täcker foten
+function ritaSkog(sc) {
+  if ((tillstand !== 'spel' && tillstand !== 'slut') || !skog.trad.length) return;
+  const b = skogsBilder(sc);
+  skog.trad.forEach(o => {
+    const t_ = b[o.nr], px = Math.round(o.x / LCELL) * LCELL;
+    x.drawImage(t_.c, px, Math.round(markY(px + t_.w / 2) / LCELL) * LCELL + SKOG.sjunk * LCELL - t_.h, t_.w, t_.h);
+  });
+}
 function rita() {
   const z = fsZoom();
   if (z === 1) return ritaScen();
@@ -3074,6 +3186,7 @@ function ritaScen() {
   // Bergen (står stilla när farten är 0)
   ritaBerg(sc.bergBak, OY, FART_BERG_BAK);
   ritaBerg(sc.bergFram, OY, FART_BERG_FRAM);
+  ritaSkog(sc);
   // När det snöar blir himlen och bergen disiga
   if (snomangd > 0) {
     x.globalAlpha = SNOFALL.dis * snomangd; x.fillStyle = SNOFALL.disFarg;
