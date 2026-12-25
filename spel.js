@@ -3110,7 +3110,7 @@ const fsZoom = () => FS_ZOOM && tillstand === 'figur' ? Math.min(BRED / FS.b, HO
 // sjunk: så många bildpixlar ner i snön. dis: hur mycket de tonas mot himlen.
 const SKOG = { fran: 300, full: 550, lucka: { fran: [1100, 600], full: [260, 420] }, 
   // två led: det bortre är blekare, rör sig långsammare och står djupare i snön, så att det ser mindre ut
-  led: [{ takt: 0.22, sjunk: 6, dis: 0.6, tathet: 0.75 }, { takt: 0.35, sjunk: 2, dis: 0.22, tathet: 1 }] };
+  led: [{ takt: 0.09, sjunk: 6, dis: 0.6, tathet: 0.75 }, { takt: 0.15, sjunk: 2, dis: 0.22, tathet: 1 }] };
 const skog = { trad: [], kvar: [0, 0], bilder: null };
 async function laddaSkog() { skog.bilder = await Promise.all(['skog_liten', 'skog_stor'].map(n => ladda('bilder/skog/' + n + '.png'))); }
 function nollaSkog() { skog.trad.length = 0; skog.kvar = [0, 0]; }
@@ -3120,7 +3120,7 @@ function uppdateraSkog(fart, dt) {
     skog.trad.forEach(o => { if (o.led === nr) o.x -= steg; });
     if (poang < SKOG.fran || (skog.kvar[nr] -= steg) > 0) return;
     const k = Math.min(1, (poang - SKOG.fran) / (SKOG.full - SKOG.fran)), L = SKOG.lucka;
-    skog.trad.push({ x: (BRED + KANT.h) * LCELL, led: nr, nr: Math.random() < 0.55 ? 0 : 1 });
+    skog.trad.push({ x: (BRED + KANT.h) * LCELL, led: nr, nr: Math.random() < 0.55 ? 0 : 1, spegel: Math.random() < 0.5 });   // hälften spegelvända
     skog.kvar[nr] = (L.fran[0] + (L.full[0] - L.fran[0]) * k + Math.random() * (L.fran[1] + (L.full[1] - L.fran[1]) * k)) / led.tathet;
   });
   skog.trad = skog.trad.filter(o => o.x > -(KANT.v + 40) * LCELL);
@@ -3151,7 +3151,9 @@ function ritaSkog(sc) {
   const q = LCELL / cellDev, jamn = v => Math.round(v / q) * q;
   [...skog.trad].sort((p, r) => p.led - r.led).forEach(o => {      // bortre ledet först
     const t_ = b[o.led][o.nr], px = jamn(o.x);
-    x.drawImage(t_.c, px, jamn(markY(px + t_.w / 2) + SKOG.led[o.led].sjunk * LCELL - t_.h), t_.w, t_.h);
+    const py = jamn(markY(px + t_.w / 2) + SKOG.led[o.led].sjunk * LCELL - t_.h);
+    if (!o.spegel) { x.drawImage(t_.c, px, py, t_.w, t_.h); return; }
+    x.save(); x.translate(px + t_.w, py); x.scale(-1, 1); x.drawImage(t_.c, 0, 0, t_.w, t_.h); x.restore();
   });
 }
 function rita() {
