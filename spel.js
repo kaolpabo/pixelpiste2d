@@ -1773,6 +1773,12 @@ function fargaKropp(f, kropp, p) {
 // gubbens egna klädpixlar får dräktens färger, och klänningens kjol fylls igen mellan benen.
 const DRAKT = { frack: { stand: 'frack_stand', sida: 'frack_sida' }, klanning: { stand: 'klanning_stand' } };
 const draktBild = {};
+// [rad, kolumn] för skörtens pixlar i de poser som saknar skiss
+const SKORT = {
+  sidhopp: [[13, 4], [13, 5], [14, 4]],
+  bak: [[13, 5], [13, 6], [13, 7], [13, 8], [13, 9], [13, 10], [13, 11], [13, 12], [14, 6], [14, 7], [14, 10], [14, 11]],
+};
+const GULD = { farger: ['#ad9f25', '#d7ca55', '#f4eb9d'], andel: 0.7 };   // bältet och kronan glimmar
 async function laddaDrakt() {
   await Promise.all(['frack_stand', 'frack_sida', 'klanning_stand', 'krona'].map(async n => { draktBild[n] = await ladda('bilder/drakt/' + n + '.png'); }));
 }
@@ -1783,7 +1789,10 @@ function draktKropp(f, kropp, p, id) {
   const g = c.getContext('2d', SRGB); g.drawImage(kropp, 0, 0);
   const bild = g.getImageData(0, 0, w, h), u = bild.data;
   const skiss = DRAKT[id][p] && draktBild[DRAKT[id][p]];
-  const fram = p === 'hopp' && pixlar(draktBild[DRAKT[id].stand]);   // hoppet är stand en pixel åt höger
+  // Skisserna framifrån är ritade en bildpixel till vänster om gubbens mitt, så de flyttas en åt
+  // höger (ägarens filer är orörda). Hoppet är dessutom stand en pixel åt höger, och bredare.
+  let fram = null;
+  if (p === 'hopp') { const t = document.createElement('canvas'); t.width = w; t.height = h; t.getContext('2d', SRGB).drawImage(draktBild[DRAKT[id].stand], 2, 0); fram = pixlar(t); }
   const satt = (i, farg) => { [1, 3, 5].forEach((s, j) => { u[i + j] = parseInt(farg.slice(s, s + 2), 16); }); u[i + 3] = 255; };
   const ben = [];                                    // [rad, kolumn] för benens pixlar (till kjolen)
   for (let rad = KLADRADER.fran; rad < h; rad++) for (let px = 0; px < w; px++) {
@@ -1792,7 +1801,7 @@ function draktKropp(f, kropp, p, id) {
     const del = k === egen('vantar').farg ? 'vante' : k === egen('troja').farg ? 'skjorta' : morka.includes(k) ? (rad < byxRad(p) ? 'arm' : 'ben') : null;
     if (!del) continue;
     if (skiss) { u[i + 3] = 0; continue; }          // ägarens bild läggs på nedan
-    const j = (rad * w + px - 1) * 4, somFram = fram && del === 'skjorta' && px > 0 && fram[j + 3] === 255 ? hex(fram, j) : null;
+    const somFram = fram && del === 'skjorta' && fram[i + 3] === 255 ? hex(fram, i) : null;
     if (del === 'ben') ben.push([rad, px]);
     if (id === 'frack') satt(i, del === 'vante' ? '#ffffff' : del === 'ben' ? (rad === h - 2 ? '#606060' : '#887b8f') : somFram || '#000000');
     else {
@@ -1800,7 +1809,15 @@ function draktKropp(f, kropp, p, id) {
       satt(i, del === 'vante' ? '#ffe8b6' : balte ? ['#ad9f25', '#d7ca55', '#f4eb9d'][px % 3] : somFram || (del === 'arm' ? '#e495df' : '#ffc7fb'));
     }
   }
-  if (!skiss && id === 'klanning') {
+  if (!skiss && id === 'klanning' && ['sida', 'sidhopp', 'duck'].includes(p)) {
+    // I sidoprofil hänger kjolen rakt, som Caesars toga: fyra pixlar bred och sex längst ner.
+    const sista = Math.max(...ben.map(b => b[0]));
+    for (let rad = byxRad(p); rad <= sista; rad++) {
+      const x0 = rad === sista ? 3 : 4, x1 = rad === sista ? 8 : 7;
+      ben.forEach(([r, px]) => { if (r === rad && (px < x0 || px > x1)) u[(r * w + px) * 4 + 3] = 0; });
+      for (let px = x0; px <= x1; px++) { const i = (rad * w + px) * 4; if (!u[i + 3]) satt(i, '#ffc7fb'); }
+    }
+  } else if (!skiss && id === 'klanning') {
     const sista = Math.max(...ben.map(b => b[0]));
     for (let rad = byxRad(p); rad <= sista; rad++) {
       const kol = ben.filter(b => b[0] === rad).map(b => b[1]); if (!kol.length) continue;
@@ -1810,8 +1827,20 @@ function draktKropp(f, kropp, p, id) {
       }
     }
   }
+  // Frackskörten går ner bak, som i ägarens sidovy, även i luften och bakifrån (två skört).
+  if (id === 'frack' && SKORT[p]) SKORT[p].forEach(([rad, px]) => satt((rad * w + px) * 4, '#000000'));
   g.putImageData(bild, 0, 0);
-  if (skiss) g.drawImage(skiss, 0, 0);
+  if (skiss) g.drawImage(skiss, p === 'stand' ? 1 : 0, 0);
+  // Guldet glimmar: guldpixlarna för sig, till byggGlitter
+  // Bara dräktens pixlar: blont hår har samma färg som guldet och ska inte glittra.
+  const alla = g.getImageData(0, 0, w, h).data, orig = pixlar(kropp), guld = new ImageData(w, h);
+  let finns = false;
+  for (let i = 0; i < alla.length; i += 4) if (alla[i + 3] === 255 && GULD.farger.includes(hex(alla, i)) && (orig[i + 3] !== 255 || hex(orig, i) !== hex(alla, i))) { guld.data.set(alla.subarray(i, i + 4), i); finns = true; }
+  if (finns) {
+    const d = document.createElement('canvas'); d.width = w; d.height = h;
+    d.getContext('2d', SRGB).putImageData(guld, 0, 0);
+    c.glitter = { bild: d, andel: GULD.andel };
+  }
   return c;
 }
 // Gubben med kronan på: två bildpixlar över huvudet och en rad ner på det. Den sitter lite på sned
@@ -1845,7 +1874,11 @@ function byggFigur() {
     const medKrona = val.mossa === 'krona' && !!f.plagg.mossa;
     const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild, ['sida', 'duck', 'sidhopp'].includes(p)) : medKrona ? paKrona(komponera(lager), hojdKropp, p) : komponera(lager);
     if (medHatt) glittrar.forEach(g => { g.bild = paHatt(g.bild, hojdKropp, null); });
-    if (medKrona) glittrar.forEach(g => { g.bild = paKrona(g.bild, hojdKropp, null); });
+    if (medKrona) {
+      glittrar.forEach(g => { g.bild = paKrona(g.bild, hojdKropp, null); });
+      const tom = document.createElement('canvas'); tom.width = lager[0].width; tom.height = lager[0].height;
+      glittrar.push({ bild: paKrona(tom, hojdKropp, p), andel: GULD.andel });   // bara kronan
+    }
     figur[p] = forstora([liten]);
     figur[p].topp = medHatt ? HATT.plats : medKrona ? KRONA_PLATS : 0;   // så många bildpixlar över huvudet
     if (medHatt && p === 'stand') { figur.stand.utanHatt = forstora([paHatt(komponera(lager), hojdKropp, null)]); figur.stand.mitt = huvudMitt(hojdKropp); }
