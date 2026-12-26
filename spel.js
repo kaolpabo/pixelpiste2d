@@ -71,8 +71,8 @@ const LASTA = [
   { id: 'klanning', plagg: 'troja', val: ['klanning'], poang: 700 },
   { id: 'krona', plagg: 'mossa', val: ['krona'], poang: 700 },
   { id: 'frack', plagg: 'troja', val: ['frack'], poang: 800 },
-  { id: 'caesar', figur: 'caesar', poang: DATOR ? 550 : 500 },
-  { id: 'tycho', figur: 'tycho', poang: 650 },
+  { id: 'caesar', figur: 'caesar', poang: 750 },
+  { id: 'tycho', figur: 'tycho', poang: 1572 },
 ];
 // Citat som gubben säger i en pratbubbla efter kraschen (ägarens texter). Ett slumpas fram,
 // aldrig samma två gånger i rad. inte: figurer som aldrig säger citatet, bara: de enda som gör det. Skriv som vanligt;
