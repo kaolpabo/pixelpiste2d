@@ -68,6 +68,9 @@ const LASTA = [
   { id: 'silverbyxor', plagg: 'byxor', val: ['disco_silver'], poang: 350 },
   { id: 'hatt', plagg: 'mossa', val: ['hatt'], poang: 400 },
   { id: 'guldbyxor', plagg: 'byxor', val: ['disco_guld'], poang: 500 },
+  { id: 'klanning', plagg: 'troja', val: ['klanning'], poang: 700 },
+  { id: 'krona', plagg: 'mossa', val: ['krona'], poang: 700 },
+  { id: 'frack', plagg: 'troja', val: ['frack'], poang: 800 },
   { id: 'caesar', figur: 'caesar', poang: DATOR ? 550 : 500 },
   { id: 'tycho', figur: 'tycho', poang: 650 },
 ];
@@ -251,6 +254,9 @@ const TYGER = {
     cerise: { namn: 'Cerise', farg: '#ff00b7', mork: '#4e0009' },
     orange: { namn: 'Orange', farg: '#ff8000', mork: '#4e0009' },
     svart:  { namn: 'Svart',  farg: '#1f1f24', mork: '#000000' },
+    // hela dräkter (se DRAKT): byter både tröja, byxor och vantar
+    klanning: { namn: 'Klänning', farg: '#ffc7fb', mork: '#e495df' },
+    frack:    { namn: 'Frack',    farg: '#000000', mork: '#000000' },
   },
   byxor: {
     gron:   { namn: 'Mörkgröna', mork: '#184400', morkStand: '#003b19' },
@@ -293,7 +299,7 @@ const NYA_PLAGG = ([troja, byxor, vantar]) => ({
   mossa: {
     namn: 'Mössa', inget: 'Ingen',
     val: { bla: 'Blå', gron: 'Grön', lila: 'Lila', bla_monster: 'Blå glitter', mint_monster: 'Mint glitter',
-           rosa_monster: 'Rosa glitter', pannband_rod: 'Rött pannband', pannband_svart: 'Svart pannband', hatt: 'Hög hatt' },
+           rosa_monster: 'Rosa glitter', pannband_rod: 'Rött pannband', pannband_svart: 'Svart pannband', hatt: 'Hög hatt', krona: 'Prinsesskrona' },
     glitter: ['bla_monster', 'mint_monster', 'rosa_monster'],   // glittrar live, se GLITTER
   },
   glasogon: {
@@ -527,6 +533,10 @@ const SVARIGHET = DATOR
 const SLUTSTEG = SVARIGHET.slut;
 const slutsteg = (p = stracka) => FART_TEST ? 1 : Math.max(0, Math.min(1, (p - SLUTSTEG.fran) / (SLUTSTEG.full - SLUTSTEG.fran)));
 const motSlut = (a, b) => a + (b - a) * slutsteg();     // värdet just nu, mellan a (före) och b (fullt slutsteg)
+// Efter 800 poäng blir det lite svårare (ägaren 2026-12-26): luckorna krymper upp till tatare och paren
+// blir fler, mjukt fram till full. Farten ändras inte, och spärrarna för hopp och landning gäller fortfarande.
+const EXTRA = { fran: 800, full: 950, tatare: 0.18, par: 0.1 };
+const extraSvart = () => Math.max(0, Math.min(1, (poang - EXTRA.fran) / (EXTRA.full - EXTRA.fran)));
 const FART_START = SVARIGHET.start, FART_STEG1 = { poang: 100, okning: SVARIGHET.okning }, FART_OKNING = SVARIGHET.sedan, FART_MAX = SVARIGHET.max;
 // ?fart=max i adressen: hela åket går på högsta farten (för att testa). Rekordet sparas då inte.
 const FART_TEST = params.get('fart') === 'max';
@@ -593,7 +603,7 @@ function planSteg(S, typ, T, fart) {
 function lucka(L = LUCKA) {
   const k = Math.max(0, Math.min(1, (farten() - FART_START) / (FART_MAX - FART_START)));
   const min = L.start[0] + (L.max[0] - L.start[0]) * k, extra = L.start[1] + (L.max[1] - L.start[1]) * k;
-  return motSlut(min, L.slut[0]) + Math.random() * motSlut(extra, L.slut[1]);
+  return (motSlut(min, L.slut[0]) + Math.random() * motSlut(extra, L.slut[1])) * (1 - EXTRA.tatare * extraSvart());
 }
 
 // Hinder: bild, och en mindre träffyta än själva bilden
@@ -1556,7 +1566,7 @@ let figurbilder = {};
 
 async function laddaAllt() {
   await laddaPaket();
-  await Promise.all([laddaHatt(), laddaSkog()]);
+  await Promise.all([laddaHatt(), laddaSkog(), laddaDrakt()]);
   await laddaFigurer();
   const filer = {};
   Object.values(TYPER).forEach(t => { filer[t.bild] = 'bilder/hinder/' + t.bild + '.png'; });
@@ -1581,6 +1591,7 @@ async function laddaFigurer() {
       fb.plagg[pid] = {};
       if (plagg.farga) continue;                      // färgas om i kroppen, inga bilder
       for (const vid of Object.keys(plagg.val)) {
+        if (vid === 'krona') { fb.plagg[pid][vid] = { krona: true }; continue; }   // en bild för alla, se DRAKT
         if (vid === 'hatt') { fb.plagg[pid][vid] = { hatt: true }; continue; }   // en bild för alla, se HATT
         const bilder = {};
         const unika = [...new Set(POSER.map(p => plaggPose(plagg, p)))];
@@ -1757,25 +1768,86 @@ function fargaKropp(f, kropp, p) {
   }
   return c;
 }
+// Dräkter och prinsesskrona (ägarens skiss 2026-12-26). Fracken är ritad framifrån och från sidan och
+// klänningen framifrån: de bilderna används pixel för pixel. Övriga poser görs av Claude genom att
+// gubbens egna klädpixlar får dräktens färger, och klänningens kjol fylls igen mellan benen.
+const DRAKT = { frack: { stand: 'frack_stand', sida: 'frack_sida' }, klanning: { stand: 'klanning_stand' } };
+const draktBild = {};
+async function laddaDrakt() {
+  await Promise.all(['frack_stand', 'frack_sida', 'klanning_stand', 'krona'].map(async n => { draktBild[n] = await ladda('bilder/drakt/' + n + '.png'); }));
+}
+function draktKropp(f, kropp, p, id) {
+  const w = kropp.width, h = kropp.height, egen = pid => TYGER[pid][f.plagg[pid].egen];
+  const morka = [egen('byxor').mork, egen('byxor').morkStand, egen('byxor').morkStand && '#00322d', egen('troja').mork, egen('troja').morkStand];
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', SRGB); g.drawImage(kropp, 0, 0);
+  const bild = g.getImageData(0, 0, w, h), u = bild.data;
+  const skiss = DRAKT[id][p] && draktBild[DRAKT[id][p]];
+  const fram = p === 'hopp' && pixlar(draktBild[DRAKT[id].stand]);   // hoppet är stand en pixel åt höger
+  const satt = (i, farg) => { [1, 3, 5].forEach((s, j) => { u[i + j] = parseInt(farg.slice(s, s + 2), 16); }); u[i + 3] = 255; };
+  const ben = [];                                    // [rad, kolumn] för benens pixlar (till kjolen)
+  for (let rad = KLADRADER.fran; rad < h; rad++) for (let px = 0; px < w; px++) {
+    const i = (rad * w + px) * 4; if (u[i + 3] !== 255) continue;
+    const k = hex(u, i);
+    const del = k === egen('vantar').farg ? 'vante' : k === egen('troja').farg ? 'skjorta' : morka.includes(k) ? (rad < byxRad(p) ? 'arm' : 'ben') : null;
+    if (!del) continue;
+    if (skiss) { u[i + 3] = 0; continue; }          // ägarens bild läggs på nedan
+    const j = (rad * w + px - 1) * 4, somFram = fram && del === 'skjorta' && px > 0 && fram[j + 3] === 255 ? hex(fram, j) : null;
+    if (del === 'ben') ben.push([rad, px]);
+    if (id === 'frack') satt(i, del === 'vante' ? '#ffffff' : del === 'ben' ? (rad === h - 2 ? '#606060' : '#887b8f') : somFram || '#000000');
+    else {
+      const balte = del === 'skjorta' && rad === byxRad(p) - 2;
+      satt(i, del === 'vante' ? '#ffe8b6' : balte ? ['#ad9f25', '#d7ca55', '#f4eb9d'][px % 3] : somFram || (del === 'arm' ? '#e495df' : '#ffc7fb'));
+    }
+  }
+  if (!skiss && id === 'klanning') {
+    const sista = Math.max(...ben.map(b => b[0]));
+    for (let rad = byxRad(p); rad <= sista; rad++) {
+      const kol = ben.filter(b => b[0] === rad).map(b => b[1]); if (!kol.length) continue;
+      const vidd = rad === sista ? 1 : 0;           // kjolen vidgar sig längst ner
+      for (let px = Math.max(0, Math.min(...kol) - vidd); px <= Math.min(w - 1, Math.max(...kol) + vidd); px++) {
+        const i = (rad * w + px) * 4; if (!u[i + 3]) satt(i, '#ffc7fb');
+      }
+    }
+  }
+  g.putImageData(bild, 0, 0);
+  if (skiss) g.drawImage(skiss, 0, 0);
+  return c;
+}
+// Gubben med kronan på: två bildpixlar över huvudet och en rad ner på det. Den sitter lite på sned
+// bakåt, som i skissen. Bakifrån spegelvänds den.
+const KRONA_PLATS = 2;
+function paKrona(bild, kropp, p) {
+  const k = draktBild.krona, c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height + KRONA_PLATS;
+  const g = c.getContext('2d', { ...SRGB, willReadFrequently: true }); g.drawImage(bild, 0, KRONA_PLATS);
+  if (p === null) return c;
+  const mitt = huvudMitt(kropp), x0 = p === 'bak' ? mitt : p === 'stand' || p === 'hopp' ? mitt - 5 : mitt - 3;
+  if (p === 'bak') { g.translate(x0 + k.width, 0); g.scale(-1, 1); g.drawImage(k, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
+  else g.drawImage(k, x0, 0);
+  return c;
+}
 function byggFigur() {
   const f = FIGURER[val.figur], fb = figurbilder[val.figur];
   let standKropp = null;
   POSER.forEach(p => {
-    const lager = [fargaKropp(f, fb.kropp[p], p)];
+    const drakt = f.plagg.troja && DRAKT[val.troja] ? val.troja : null;   // hel dräkt ersätter färgvalen
+    const lager = [drakt ? draktKropp(f, fb.kropp[p], p, drakt) : fargaKropp(f, fb.kropp[p], p)];
     if (p === 'stand') standKropp = lager[0];
     const glittrar = lager[0].glitter ? [lager[0].glitter] : [];   // discobyxor och glittermössa
     Object.entries(f.plagg).forEach(([pid, plagg]) => {
       const valt = !plagg.farga && val[pid] && fb.plagg[pid][val[pid]];
-      if (!valt || valt.hatt) return;
+      if (!valt || valt.hatt || valt.krona) return;
       lager.push(valt[plaggPose(plagg, p)]);
       if (plagg.glitter && plagg.glitter.includes(val[pid])) glittrar.push({ bild: lager[lager.length - 1], andel: GLITTER.andel });
     });
     const medHatt = val.mossa === 'hatt' && !!f.plagg.mossa;
     const hojdKropp = lager[0];
-    const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild, ['sida', 'duck', 'sidhopp'].includes(p)) : komponera(lager);
+    const medKrona = val.mossa === 'krona' && !!f.plagg.mossa;
+    const liten = medHatt ? paHatt(komponera(lager), hojdKropp, hatt.bild, ['sida', 'duck', 'sidhopp'].includes(p)) : medKrona ? paKrona(komponera(lager), hojdKropp, p) : komponera(lager);
     if (medHatt) glittrar.forEach(g => { g.bild = paHatt(g.bild, hojdKropp, null); });
+    if (medKrona) glittrar.forEach(g => { g.bild = paKrona(g.bild, hojdKropp, null); });
     figur[p] = forstora([liten]);
-    figur[p].topp = medHatt ? HATT.plats : 0;   // så många bildpixlar över huvudet
+    figur[p].topp = medHatt ? HATT.plats : medKrona ? KRONA_PLATS : 0;   // så många bildpixlar över huvudet
     if (medHatt && p === 'stand') { figur.stand.utanHatt = forstora([paHatt(komponera(lager), hojdKropp, null)]); figur.stand.mitt = huvudMitt(hojdKropp); }
     figur[p].kontur = konturAv(liten);
     figur[p].liten = liten;            // samma bild 1:1, för volten som vrids pixel för pixel
@@ -1786,7 +1858,7 @@ function byggFigur() {
     // genomskinligt glas (t.ex. de tonade) blinkar gubben; bågen ändras inte.
     if (p === 'stand' && (!val.glasogon || genomskinligt(fb.plagg.glasogon[val.glasogon]))) {
       const blink = komponera([blinkaKropp(lager[0], f.blinkOgon), ...lager.slice(1)]);
-      figur.stand.anim = { blink: forstora([medHatt ? paHatt(blink, hojdKropp, hatt.bild) : blink]) };
+      figur.stand.anim = { blink: forstora([medHatt ? paHatt(blink, hojdKropp, hatt.bild) : medKrona ? paKrona(blink, hojdKropp, p) : blink]) };
     }
   });
   if (kanStyla()) byggIkoner(f, fb, standKropp); else figur.ikoner = {};
@@ -1811,7 +1883,10 @@ function byggIkoner(f, fb, kropp) {
     const vid = titt[pid] || val[pid], valt = f.plagg[pid] && vid && fb.plagg[pid][vid];
     if (!valt) { ik[pid] = null; return; }
     let bild_;
-    if (valt.hatt) {                     // hattens nedre del, så att den får plats i rutan med luft runt
+    if (valt.krona) {                    // kronan mitt i rutan
+      const k_ = document.createElement('canvas'); k_.width = w; k_.height = h;
+      k_.getContext('2d', SRGB).drawImage(draktBild.krona, 5, 5); bild_ = k_;
+    } else if (valt.hatt) {                     // hattens nedre del, så att den får plats i rutan med luft runt
       const h_ = document.createElement('canvas'); h_.width = w; h_.height = h;
       h_.getContext('2d', SRGB).drawImage(hatt.bild, 0, 2, 14, 5, 1, 1, 14, 5); bild_ = h_;
     } else bild_ = valt[plaggPose(f.plagg[pid], 'stand')];
@@ -2868,7 +2943,7 @@ function uppdatera(dt) {
     // man ska behöva hoppa enbart för att fånga den (ägaren)
     const flinga = stracka >= nastaFlinga;
     const efterPar = foljd.par;                                    // det här var andra hindret i ett par
-    foljd.par = !flinga && !efterPar && stracka >= BANA.par.fran && Math.random() < motSlut(BANA.par.chans, SLUTSTEG.par);
+    foljd.par = !flinga && !efterPar && stracka >= BANA.par.fran && Math.random() < motSlut(BANA.par.chans, SLUTSTEG.par) + EXTRA.par * extraSvart();
     let g = foljd.par ? lucka(BANA.par) : lucka() + (efterPar ? motSlut(BANA.par.paus, SLUTSTEG.paus) : 0);
     if (flinga) g = Math.max(motSlut(SVARIGHET.flinga, SLUTSTEG.flinga), g);
     nastaTyp = slumpaTyp(foljd.par);
